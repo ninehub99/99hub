@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>99 HUB - teste do celular</title>
+<style>body{font:18px sans-serif;margin:0;padding:16px;background:#fff;color:#111}h1{font-size:22px}li{margin:8px 0}.ok{color:#1e8f55;font-weight:bold}.no{color:#cf3b35;font-weight:bold}#js{padding:12px;border:3px solid #cf3b35;border-radius:10px}</style>
+<h1>99 HUB · teste do celular</h1>
+<p>1. Se você está lendo isto, o HTML abriu. <b class="ok">OK</b></p>
+<p id="js">2. JavaScript: <b class="no">NÃO ESTÁ RODANDO</b></p>
+<ul id="list"></ul>
+<p><button id="b" style="font-size:18px;padding:12px">Tocar para testar copiar</button> <span id="r"></span></p>
+<script>
+var el=document.getElementById('js');el.innerHTML='2. JavaScript: <b class="ok">FUNCIONANDO</b>';el.style.borderColor='#1e8f55';
+function t(n,f){var ok=false;try{ok=!!f()}catch(e){ok=false}var li=document.createElement('li');li.innerHTML=n+': <b class="'+(ok?'ok">sim':'no">não')+'</b>';document.getElementById('list').appendChild(li)}
+t('Navegador',function(){document.getElementById('list').insertAdjacentHTML('beforebegin','<p style="font-size:12px;color:#666">'+navigator.userAgent.replace(/</g,'')+'</p>');return true});
+t('JS moderno (ES2017)',function(){return eval('(async()=>{const a=`x`;let {b}={b:1};return [...a]})') && true});
+t('Copiar para a área de transferência',function(){return navigator.clipboard&&navigator.clipboard.writeText});
+t('Compartilhar arquivo (PDF)',function(){return navigator.canShare&&navigator.canShare({files:[new File(['x'],'a.pdf',{type:'application/pdf'})]})});
+t('Criar arquivo (Blob)',function(){return URL.createObjectURL(new Blob(['x']))});
+t('Contexto seguro',function(){return window.isSecureContext});
+document.getElementById('b').onclick=function(){var r=document.getElementById('r');function done(ok){r.innerHTML=ok?'<b class="ok">copiou</b>':'<b class="no">falhou</b>'}
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText('teste 99 HUB').then(function(){done(true)},function(){fb()})}else fb();
+ function fb(){var ta=document.createElement('textarea');ta.value='teste 99 HUB';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();done(ok)}};
+</script>

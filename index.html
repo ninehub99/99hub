@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>99 HUB</title>
+<style>
+:root{
+  --bg:#f3f1ec; --card:#fff; --ink:#1f1f1f; --muted:#6b6b6b; --line:#e3dfd6;
+  --acc:#f5b301; --acc-soft:#fff4cc; --ok:#1e8f55; --ok-soft:#e3f5ea;
+  --warn:#c77700; --warn-soft:#fff0d9; --bad:#cf3b35; --bad-soft:#fde6e5;
+  --gray-soft:#efede8; --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:680px;margin:0 auto;padding:0 14px 140px}
+.screen{display:none}.screen.on{display:block}
+header.top{position:sticky;top:0;z-index:20;background:var(--ink);color:#fff;padding:12px 14px;}
+header.top .in{max-width:680px;margin:0 auto;display:flex;align-items:center;gap:10px}
+.lg99{width:40px;height:40px;border-radius:50%}
+.logo{font-weight:800;letter-spacing:.5px;font-size:20px}.logo b{color:var(--acc)}
+.top .t{font-size:14px;opacity:.85;line-height:1.2}
+.back{background:#ffffff1f;color:#fff;border-radius:10px;padding:8px 12px;font-weight:600;white-space:nowrap}
+h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:22px 2px 8px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 12px;text-align:left;min-height:74px;display:flex;flex-direction:column;justify-content:center;gap:2px;box-shadow:0 1px 0 #0000000a}
+.tile:active{transform:scale(.98)}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .n{font-weight:700;font-size:16px}
+.tile.soon{opacity:.55;background:var(--gray-soft)}
+.tile.soon .n:after{content:"EM BREVE";display:inline-block;margin-left:6px;font-size:10px;font-weight:800;background:#ccc;color:#444;padding:2px 6px;border-radius:6px;vertical-align:middle}
+.tile.wide{grid-column:1/-1}
+.hero{background:var(--card);border-radius:var(--r);padding:16px;margin-top:14px;border:1px solid var(--line)}
+.hero p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-top:12px}
+.field{margin-bottom:12px}.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;padding:12px;border:2px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--acc)}
+.field .fixed{padding:12px;border-radius:10px;background:var(--gray-soft);font-weight:700}
+.field.err input,.field.err select{border-color:var(--bad);background:var(--bad-soft)}
+.when{display:flex;gap:8px}.when div{flex:1}
+.hint{font-size:13px;color:var(--muted);margin-top:4px}
+.steps{font-size:14px;color:var(--muted);margin:0;padding-left:18px}
+.search{position:sticky;top:58px;z-index:15;background:var(--bg);padding:10px 0 6px}
+.search input{width:100%;padding:12px 14px 12px 40px;border:2px solid var(--line);border-radius:12px;font-size:16px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px center}
+.search input:focus{outline:none;border-color:var(--acc)}
+.grp{background:var(--card);border:2px solid var(--line);border-radius:var(--r);margin-top:10px;overflow:hidden}
+.gh{display:flex;align-items:center;gap:10px;width:100%;padding:14px 12px;text-align:left;background:var(--gray-soft)}
+.gh .gn{flex:1;font-weight:800;font-size:15px}
+.gh .cnt{font-size:13px;font-weight:700;background:#fff;border-radius:20px;padding:3px 9px;white-space:nowrap}
+.gh .st{font-size:11px;font-weight:800;border-radius:6px;padding:3px 6px;white-space:nowrap}
+.gh .chev{transition:transform .2s;font-size:26px;font-weight:700;line-height:1;width:14px}
+.grp.open .chev{transform:rotate(90deg)}
+.grp.s-pend{border-color:var(--warn)}.grp.s-pend .gh{background:var(--warn-soft)}.grp.s-pend .st{background:var(--warn);color:#fff}
+.grp.s-ok{border-color:var(--ok)}.grp.s-ok .gh{background:var(--ok-soft)}.grp.s-ok .st{background:var(--ok);color:#fff}
+.grp.s-none .st{background:#d6d3cc;color:#555}
+.gb{display:none}.grp.open .gb{display:block}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+.row .nm{flex:1;min-width:0;font-weight:600;font-size:15px;word-break:break-word}
+.row .un{display:inline-block;font-size:12px;font-weight:700;color:var(--muted);background:var(--gray-soft);border-radius:6px;padding:1px 6px;margin-top:3px}
+.row.filled{background:var(--acc-soft);box-shadow:inset 5px 0 0 var(--acc)}
+.row.bad{background:var(--bad-soft);box-shadow:inset 5px 0 0 var(--bad)}
+.row .msg{flex-basis:100%;font-size:13px;color:var(--bad);font-weight:700;display:none}
+.row.bad .msg{display:block}
+.row.hide{display:none!important}
+.step{display:flex;align-items:center;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.step button{width:44px;height:44px;font-size:22px;font-weight:700;background:#f7f6f2}
+.step button:active{background:var(--acc)}
+.step input{width:58px;height:44px;border:0;text-align:center;font-size:18px;font-weight:800;padding:0}
+.step input:focus{outline:none;background:#fffbe8}
+.row.req{display:block}
+.req .top{display:flex;gap:8px;align-items:flex-start}
+.req .ped{font-size:14px;white-space:nowrap;text-align:right}
+.req .ped b{font-size:18px}
+.dec{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.dec button{border:2px solid var(--line);border-radius:10px;padding:10px 4px;font-weight:800;font-size:14px;background:#fff}
+.dec button.on[data-d=tudo]{background:var(--ok);border-color:var(--ok);color:#fff}
+.dec button.on[data-d=parcial]{background:var(--warn);border-color:var(--warn);color:#fff}
+.dec button.on[data-d=zero]{background:var(--bad);border-color:var(--bad);color:#fff}
+.pq{display:none;align-items:center;gap:10px;margin-top:8px;font-weight:700;font-size:14px}
+.row.d-parcial .pq{display:flex}
+.row.req.d-tudo{background:var(--ok-soft);box-shadow:inset 5px 0 0 var(--ok)}
+.row.req.d-parcial{background:var(--warn-soft);box-shadow:inset 5px 0 0 var(--warn)}
+.row.req.d-zero{background:var(--bad-soft);box-shadow:inset 5px 0 0 var(--bad)}
+.row.req.bad{box-shadow:inset 5px 0 0 var(--bad)}
+.rev{display:block;width:calc(100% - 24px);margin:10px 12px 12px;padding:12px;border-radius:10px;font-weight:800;border:2px dashed var(--ok);color:var(--ok);background:#fff}
+.grp.s-ok .rev{background:var(--ok);color:#fff;border-style:solid}
+.allbtn{width:100%;margin-top:10px;padding:12px;border-radius:10px;border:2px dashed var(--line);font-weight:700;color:var(--muted);background:#fff}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);padding:10px 14px;box-shadow:0 -4px 16px #0000001a}
+.bar .in{max-width:680px;margin:0 auto}
+.bar .info{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px;gap:8px}
+.bar .info b{color:var(--ink)}
+.big{display:block;width:100%;padding:16px;border-radius:12px;font-weight:900;font-size:17px;letter-spacing:.5px;text-align:center}
+.b-acc{background:var(--acc);color:var(--ink)}
+.b-ink{background:var(--ink);color:#fff}
+.b-wa{background:#1fa855;color:#fff}
+.b-line{background:#fff;border:2px solid var(--ink)}
+.b-soft{background:var(--gray-soft);color:var(--ink)}
+.btns{display:grid;gap:10px;margin-top:14px}
+.pedido textarea{min-height:120px;font-size:14px}
+.pedinfo{display:flex;gap:10px;align-items:center;background:var(--ok-soft);border:2px solid var(--ok);border-radius:12px;padding:12px;margin-top:12px}
+.pedinfo .x{flex:1;font-size:14px}.pedinfo b{font-size:15px}
+.linkbtn{color:#1a5fb4;text-decoration:underline;font-weight:700;padding:6px 0}
+/* lista */
+.doc{background:#fff;border-radius:var(--r);border:1px solid var(--line);margin-top:14px;overflow:hidden}
+.doc .dh{background:var(--ink);color:#fff;padding:14px}
+.doc .dh .ty{font-size:12px;letter-spacing:1px;color:var(--acc);font-weight:800}
+.doc .dh .cd{font-size:20px;font-weight:900;margin-top:2px;word-break:break-all}
+.doc .meta{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 14px;font-size:14px;border-bottom:1px solid var(--line)}
+.doc .meta span{color:var(--muted)}
+.doc .lg{padding:9px 14px;background:var(--gray-soft);font-weight:800;font-size:13px}
+.doc .li{display:flex;gap:8px;padding:8px 14px;border-top:1px solid var(--line);font-size:14px;align-items:baseline}
+.doc .li .a{flex:1}.doc .li .u{color:var(--muted);font-style:italic;font-size:13px}.doc .li .q{font-weight:900;min-width:44px;text-align:right;font-size:16px}
+.doc .li .tag{font-size:11px;font-weight:800;padding:2px 6px;border-radius:6px;white-space:nowrap}
+.tag.p{background:var(--warn);color:#fff}.tag.z{background:var(--bad);color:#fff}.tag.x{background:#1a5fb4;color:#fff}
+.doc .tot{padding:12px 14px;font-weight:900;border-top:2px solid var(--ink);display:flex;justify-content:space-between}
+.sumrow{display:flex;gap:6px;padding:10px 14px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.sumrow div{flex:1;min-width:90px;border-radius:10px;padding:8px;text-align:center;font-size:12px;font-weight:700}
+.sumrow b{display:block;font-size:20px}
+.faltas{background:var(--bad-soft);border-bottom:1px solid var(--line);padding:10px 14px;font-size:14px}
+.faltas h4{margin:0 0 6px;color:var(--bad);font-size:13px}
+.ver{background:var(--warn-soft);color:var(--warn);font-weight:800;padding:8px 14px;font-size:13px}
+/* modal */
+.ov{position:fixed;top:0;left:0;right:0;bottom:0;background:#000a;z-index:100;display:none;align-items:flex-end;justify-content:center;padding:14px}
+.ov.on{display:flex}
+.md{background:#fff;border-radius:18px;max-width:520px;width:100%;padding:18px;max-height:85vh;overflow:auto}
+.md h3{margin:0 0 8px;font-size:19px}
+.md .bd{font-size:15px;color:#333}
+.md ul{padding-left:20px;margin:8px 0}
+.md .btns{margin-top:16px}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.25s;z-index:200;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.empty{padding:14px;color:var(--muted);text-align:center;font-size:14px}
+.foot{text-align:center;color:var(--muted);font-size:12px;margin-top:26px}
+@media (min-width:700px){.ov{align-items:center}}
+</style>
+</head>
+<body>
+
+<!-- ============ TELA INICIAL ============ -->
+<section id="home" class="screen on">
+  <header class="top"><div class="in"><img class="lg99" alt="Nine Nine Burger" src="data:image/jpeg;base64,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"><div class="logo">99 <b>HUB</b></div><div class="t">Central de Operações</div></div></header>
+  <div class="wrap" id="homeBody"><div class="hero" id="nojs" style="margin-top:20px;border:3px solid #f5b301"><b style="font-size:18px">Abra no navegador para usar o 99 HUB</b><p style="color:#333;font-size:15px">A pré-visualização de arquivos do WhatsApp não roda a ferramenta.<br><br><b>iPhone:</b> toque no ícone de compartilhar e escolha <b>Abrir no Safari</b> (ou "Salvar em Arquivos" e abra por lá).<br><b>Android:</b> toque nos três pontinhos e escolha <b>Abrir com Chrome</b>.</p></div><div class="hero"><b>O que você vai fazer agora?</b><p>Escolha a operação. A ferramenta já tem a lista de mercadorias certa para cada uma.</p></div><h2 class="sec">📦 Solicitar abastecimento</h2><div class="tiles"><button class="tile" data-flow="sol-u99">
+            <span class="k">Pedido de</span>
+            <span class="n">Unidades 99</span></button><button class="tile" data-flow="sol-prep">
+            <span class="k">Pedido de</span>
+            <span class="n">Preparação</span></button></div><h2 class="sec">🚚 Envio do Estoque Central</h2><div class="tiles"><button class="tile" data-flow="env-u99">
+            <span class="k">Enviar para</span>
+            <span class="n">Unidades 99</span></button><button class="tile" data-flow="env-prep">
+            <span class="k">Enviar para</span>
+            <span class="n">Preparação</span></button></div><div class="foot">99 HUB · piloto · nada é salvo nesta tela</div></div>
+</section>
+
+<!-- ============ FORMULÁRIO ============ -->
+<section id="form" class="screen">
+  <header class="top"><div class="in">
+    <button class="back" id="fBack">‹ Início</button>
+    <div class="t"><div id="fKind" style="font-size:12px;opacity:.75"></div><div id="fTitle" style="font-weight:800;font-size:16px"></div></div>
+  </div></header>
+  <div class="wrap">
+    <div id="pedidoBox"></div>
+    <div class="card" id="idCard"></div>
+    <div id="formMain">
+      <div class="search"><input id="q" type="search" placeholder="Buscar mercadoria..." autocomplete="off"></div>
+      <div id="groups"></div>
+      <div id="extraBox"></div>
+    </div>
+  </div>
+  <div class="bar" id="fBar"><div class="in">
+    <div class="info"><div id="barA"></div><div id="barB"></div></div>
+    <button class="big b-acc" id="genBtn">GERAR LISTA</button>
+  </div></div>
+</section>
+
+<!-- ============ LISTA ============ -->
+<section id="list" class="screen">
+  <header class="top"><div class="in">
+    <button class="back" id="lBack">‹ Editar</button>
+    <div class="t"><div style="font-size:12px;opacity:.75">Lista gerada</div><div style="font-weight:800;font-size:16px">Confira e compartilhe</div></div>
+  </div></header>
+  <div class="wrap">
+    <div id="doc"></div>
+    <div class="btns">
+      <button class="big b-wa" id="bCopy">📋 COPIAR MENSAGEM</button>
+      <button class="big b-ink" id="bWa">💬 ABRIR NO WHATSAPP</button>
+      <button class="big b-line" id="bPdf">📄 GERAR PDF</button>
+      <button class="big b-soft" id="bEdit">✏️ VOLTAR E EDITAR</button>
+      <button class="big b-soft" id="bNew" style="margin-top:12px">🏠 NOVA OPERAÇÃO</button>
+    </div>
+  </div>
+</section>
+
+<div class="ov" id="ov"><div class="md" id="md"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+window.onerror=function(m,src,l,c){var d=document.getElementById("homeBody");if(d){var p=document.createElement("div");p.style.cssText="background:#fde6e5;color:#900;padding:12px;margin:12px 0;border-radius:10px;font-size:14px";p.textContent="Erro: "+m+" (linha "+l+")";d.insertBefore(p,d.firstChild);}};
+</script>
+<script>
+"use strict";
+/* ===================== CONFIGURAÇÃO ===================== */
+const CATALOGS = {"u99":[{"g":"ESTOQUE 1 - SECO","items":[["AÇUCAR 1 kg","uni"],["AÇUCAR SACHE CAIXA","uni"],["ADOÇANTE SACHE CAIXA","uni"],["ARROZ 5kg","uni"],["AZEITE 5 Litros","uni"],["BARBECUE HEINZ BAG 2kg","uni"],["BATATA PALHA 500G","uni"],["CAFÉ 500G","uni"],["CREME DE LEITE 1 LITRO","uni"],["EXTRATO DE TOMATE 1KG","uni"],["FEIJAO CARIOCA 1KG","uni"],["FILTRO CAFÉ CAIXA","uni"],["FRUTAS VERMELHAS 3KG","uni"],["KETCHUP BAG 2KG","uni"],["KETCHUP FRASCO","uni"],["KETCHUP SACHE CAIXA","uni"],["LEITE EM PO 400g","uni"],["LEITE INTEGRAL 1 LITRO","uni"],["MOSTARDA BAG 2KG","uni"],["MOSTARDA FRASCO","uni"],["MOSTARDA HEINZ SACHE CAIXA","uni"],["NUTELLA BALDE 3KG","uni"],["GORDURA FRITADEIRA 14KG","uni"],["OLEO SOJA 900ML","uni"],["OVOMALTINE 800G","uni"],["PICLES POTE 400GR","uni"],["SAL 1KG","uni"],["SAL SACHE CAIXA","uni"],["SAL GROSO 1KG","uni"],["VINAGRE BRANCO 900ML","uni"],["SAZON CARNE PACOTE","uni"],["SAZON FEIJAO -PACOTE","uni"],["SAZON LEGUMES - PACOTE","uni"]]},{"g":"ESTOQUE 1 - BEBIDAS","items":[["AGUA SEM GAS FARDO COM 12","uni"],["AGUA C/ GAS FARDO COM 12","uni"],["COCA COLA FARDO COM 12","uni"],["COCA COLA ZERO FARDO COM 12","uni"],["CORONA FARDO COM 6","uni"],["FANTA UVA FARDO COM 6","uni"],["GUARANA FARDO COM 12","uni"],["GUARANA ZERO FARDO COM 12","uni"],["HEINEKEN FARDO COM 6","uni"],["SUCO MARACUJA FARDO COM 6","uni"],["SUCO PESSEGO FARDO COM 6","uni"],["SUCO UVA FARDO COM 6","uni"],["REFRI 2LT","uni"]]},{"g":"ESTOQUE 2 - CONG / REFRIG","items":[["ACEM","kg"],["ALMOFADA QUEIJO GOLDA 1KG","uni"],["ANEIS DE CEBOLA 1KG","uni"],["BATATA PALITO 2,5KG","uni"],["BATATA RUSTICA 2,5KG","uni"],["BACON FATIA","kg"],["BACON PICADO","kg"],["HAMBURGUER FRANGO 2,5KG","uni"],["NUGGETS 2,5kg","uni"],["COSTELA","kg"],["CUPIM 80G","uni"],["ISCA DE FRANGO 900g","uni"],["LAGARTO","kg"],["PEITO FRANGO","kg"],["SORVETE 10 LITROS","uni"],["CALDA CHOCOLATE BAG 1 KG","uni"],["QUEIJO BRIE 80G","uni"],["CATUPIRY BISNAGA 1,5KG","uni"],["CHEDDAR FATIA 2,270KG","uni"],["GORGONZOLA 80G","uni"],["PRATO FATIA 2,270KG","uni"],["PRATO FRACIONADO 1KG","uni"]]},{"g":"SOBREMESAS","items":[["BROWNIE AVELÃ C NUTELA","uni"],["TORTA CROCANTE","uni"],["CHEESCAKE FV","uni"],["CHEESCAKE OREO -","uni"]]},{"g":"ESTOQUE 3 - HORT FRUT","items":[["AGRIAO 400g","uni"],["ALECRIM MACO","uni"],["ALFACE 400g","uni"],["ALHO 1KG","uni"],["BATATA 1KG","uni"],["CEBOLA BRANCA 200G","uni"],["CEBOLA ROXA 200g","uni"],["CENOURA","kg"],["CHIMICHURRI 2kg","uni"],["LIMAO 1KG","uni"],["OVO","uni"],["RUCULA 200g","uni"],["TOMATE 1KG","uni"]]},{"g":"ESTOQUE 4 - LIMPEZA E DESCARTAVEIS","items":[["ALCOOL 900ML","uni"],["BOBINA 20X30 ROLO","uni"],["BOBINA 30X40 ROLO","uni"],["BUCHA COMUM","uni"],["BUCHA FIBRAÇO","uni"],["CANDIDA - 5lt","uni"],["CANUDO MILK SHAKE PACOTE","uni"],["COPO 180ML PACOTE","uni"],["DESINFETANTE 5 LITROS","uni"],["DETERGENTE 5 LITROS","uni"],["GRAMPEADOR","uni"],["GRAMPO CAIXA","uni"],["INTERFOLHA PACOTE","uni"],["LUVA LATEX CAIXA","uni"],["PÁ DE LIXO","uni"],["PALITO P LANCHE PACOTE","uni"],["PANO DE CHAO","uni"],["PAPEL HIGIENICO ROLO","uni"],["PERFLEX ROLO","uni"],["PROD AZUL 5 LITROS","uni"],["RODO","uni"],["SABONETE LIQUIDO 5 LITROS","uni"],["SACO LIXO 100L PACOTE","uni"],["SACO LIXO 60L PACOTE","uni"],["SACO LIXO BRANCO 40L PACOTE","uni"],["SACO SIM PF PACOTE","uni"],["SACOLA BRANCA BEBIDA PACOTE","uni"],["TOUCA PACOTE","uni"],["VASSOURA","uni"]]},{"g":"ESTOQUE 5 - EMBALAGENS","items":[["BOBINA TERMICA CAIXA","uni"],["COPO MILKSHAKE 99 PACOTE","uni"],["TAMPA COPO MILK PACOTE","uni"],["POTINHO MAIONESE CAIXA","uni"],["POTE REDONDO CHEDDAR CAIXA","uni"],["PRATINHO P BOLO PACOTE","uni"],["GARFINHO P BOLO PACOTE","uni"],["SACO P - PACOTE 200 UNI","uni"],["SACO M - PACOTE 200 UNI","uni"],["ACOPLADO PACOTE 650 UNI","uni"],["GUARDANAPO CAIXA","uni"],["GUARDANAPO MESA PACOTE","uni"],["SACO NUGTS PACOTE 500 UNI","uni"],["CX BURGER 400 UNI","uni"],["CX BATATA P - 400 UNI","uni"],["CX BATATA G - 400 UNI","uni"]]},{"g":"ESTOQUE 6 - ADESIVOS","items":[["BBQ","rolo"],["GORGON","rolo"],["CHEDDAR ON","rolo"],["CHIKEN BACON","rolo"],["CHIKEN SALAD","rolo"],["CLASSIC BURGER","rolo"],["DUPLO TASTY","rolo"],["FALAFEL","rolo"],["MEL MELT","rolo"],["NEW NINE","rolo"],["DO MÊS","rolo"],["ONION","rolo"],["TRADUCA BURGER","rolo"],["Triplo Burger","rolo"],["X McZINHO","rolo"],["X - Mczinho Turbo","rolo"],["X-MELTIZINHO","rolo"],["CHEESE BACON","rolo"],["CUPIM","rolo"],["X SALADA 2.0","rolo"],["TRIPLO QUEIJO","rolo"],["BURGUEIRÃO (QUARTEIROLA)","rolo"],["ADESIVO TAMPA 99","rolo"],["LACRE 99","rolo"],["ADESIVO MOLHO CHEDDAR","rolo"],["ADESIVO MOLHO ESPECIAL","rolo"],["ADESIVO MOLHO MAIO VERDE","rolo"],["ADESIVO MOLHO MAIO PICANTE","rolo"],["ADESIVO BBQ","rolo"],["ADESIVO KETCHUP","rolo"],["ETIQUETA MAL PASSADO","rolo"],["ETIQUETA AO PONTO","rolo"],["ETIQUETA BEM PASSADO","rolo"],["ETIQUETA VALIDADE","rolo"]]},{"g":"ESTOQUE 7 - PREPARAÇÃO","items":[["CHEDDAR CREMOSO - 2 KG","uni"],["CARAMELIZADA - 2 KG","uni"],["MAIONESE ALHO - 2 KG","uni"],["MAIONESE VERDE - 2 KG","uni"],["MAIONESE PICANTE - 2 KG","uni"],["MAIONESE TEMPERADA - 2 KG","uni"],["MOLHO ESPECIAL - 2 KG","uni"],["MOLHO POMODORO - 2 KG","uni"],["FALAFEL - PACOTE 10 UNI","uni"],["CEBOLA CRISP - 1 KG","uni"],["PASTA HOMUS - 200G","uni"],["BURGER 100 - CAIXA","uni"],["BURGER 160 - CAIXA","uni"]]}],"salao":[{"g":"ESTOQUE 1 - SECO","items":[["AÇUCAR 1 kg","uni"],["AÇUCAR SACHE CAIXA","uni"],["ADOÇANTE SACHE CAIXA","uni"],["BARBECUE HEINZ BAG 2kg","uni"],["CAFÉ 500G","uni"],["FILTRO CAFÉ CAIXA","uni"],["KETCHUP BAG 2KG","uni"],["KETCHUP FRASCO","uni"],["MOSTARDA BAG 2KG","uni"],["MOSTARDA FRASCO","uni"],["GORDURA FRITADEIRA 14KG","uni"],["PICLES POTE 400GR","uni"],["SAL 1KG","uni"],["SAL SACHE CAIXA","uni"],["SAL GROSO 1KG","uni"]]},{"g":"ESTOQUE 1 - BEBIDAS","items":[["AGUA SEM GAS FARDO COM 12","uni"],["AGUA C/ GAS FARDO COM 12","uni"],["COCA COLA FARDO COM 12","uni"],["COCA COLA ZERO FARDO COM 12","uni"],["CORONA FARDO COM 6","uni"],["FANTA UVA FARDO COM 6","uni"],["GUARANA FARDO COM 12","uni"],["GUARANA ZERO FARDO COM 12","uni"],["HEINEKEN FARDO COM 6","uni"],["SUCO MARACUJA FARDO COM 6","uni"],["SUCO PESSEGO FARDO COM 6","uni"],["SUCO UVA FARDO COM 6","uni"]]},{"g":"ESTOQUE 2 - CONG / REFRIG","items":[["ALMOFADA QUEIJO GOLDA 1KG","uni"],["ANEIS DE CEBOLA 1KG","uni"],["BATATA PALITO 2,5KG","uni"],["BATATA RUSTICA 2,5KG","uni"],["BACON FATIA","kg"],["BACON PICADO","kg"],["HAMBURGUER FRANGO 2,5KG","uni"],["NUGGETS 2,5kg","uni"],["CUPIM 80G","uni"],["ISCA DE FRANGO 900g","uni"],["POLPA MANGA 1KG","uni"],["POLPA FRUTAS VERMELHAS 1KG","uni"],["POLPA ABACAXI 1KG","uni"],["SORVETE 10 LITROS","uni"],["CALDA CHOCOLATE BAG 1 KG","uni"],["QUEIJO BRIE 80G","uni"],["CATUPIRY BISNAGA 1,5KG","uni"],["CHEDDAR FATIA 2,270KG","uni"],["GORGONZOLA 80G","uni"],["PRATO FATIA 2,270KG","uni"],["PRATO FRACIONADO 1KG","uni"]]},{"g":"SOBREMESAS","items":[["BROWNIE AVELÃ C NUTELA","uni"]]},{"g":"ESTOQUE 3 - HORT FRUT","items":[["AGRIAO 400g","uni"],["ALFACE 400g","uni"],["CEBOLA BRANCA 200G","uni"],["CEBOLA ROXA 200g","uni"],["CHIMICHURRI 2kg","uni"],["LARANJA UNIDADE","uni"],["LIMAO UNIDADE","uni"],["RUCULA 200g","uni"],["TOMATE 1KG","uni"]]},{"g":"ESTOQUE 4 - LIMPEZA E DESCARTAVEIS","items":[["ALCOOL 900ML","uni"],["BOBINA 20X30 ROLO","uni"],["BOBINA 30X40 ROLO","uni"],["BUCHA COMUM","uni"],["BUCHA FIBRAÇO","uni"],["CANDIDA - 5lt","uni"],["CANUDO MILK SHAKE PACOTE","uni"],["COPO 180ML PACOTE","uni"],["DESINFETANTE 5 LITROS","uni"],["DETERGENTE 5 LITROS","uni"],["GRAMPEADOR","uni"],["GRAMPO CAIXA","uni"],["INTERFOLHA PACOTE","uni"],["LUVA LATEX CAIXA","uni"],["PALITO G LANCHE PACOTE","uni"],["PANO DE CHAO","uni"],["PAPEL HIGIENICO ROLO","uni"],["PERFLEX ROLO","uni"],["SABONETE LIQUIDO 5 LITROS","uni"],["SACO LIXO 60L PACOTE","uni"],["SACO LIXO BRANCO 40L PACOTE","uni"],["TOUCA PACOTE","uni"]]},{"g":"ESTOQUE 5 - EMBALAGENS","items":[["BOBINA TERMICA CAIXA","uni"],["COPO MILKSHAKE 99 PACOTE","uni"],["TAMPA COPO MILK PACOTE","uni"],["POTINHO MAIONESE CAIXA","uni"],["POTE REDONDO CHEDDAR CAIXA","uni"],["SACO P - PACOTE 200 UNI","uni"],["SACO M - PACOTE 200 UNI","uni"],["ACOPLADO PACOTE 650 UNI","uni"],["GUARDANAPO MESA PACOTE","uni"],["SACO NUGTS PACOTE 500 UNI","uni"],["CX BURGER 400 UNI","uni"],["CX BATATA P - 400 UNI","uni"],["CX BATATA G - 400 UNI","uni"]]},{"g":"ESTOQUE 6 - ADESIVOS","items":[["LACRE 99","rolo"],["ETIQUETA VALIDADE","rolo"]]},{"g":"ESTOQUE 7 - PREPARAÇÃO","items":[["CHEDDAR CREMOSO - 2 KG","uni"],["CARAMELIZADA - 2 KG","uni"],["MAIONESE ALHO - 2 KG","uni"],["MAIONESE VERDE - 2 KG","uni"],["MAIONESE PICANTE - 2 KG","uni"],["MAIONESE TEMPERADA - 2 KG","uni"],["MOLHO ESPECIAL - 2 KG","uni"],["MOLHO POMODORO - 2 KG","uni"],["FALAFEL - PACOTE 10 UNI","uni"],["CEBOLA CRISP - 1 KG","uni"],["PASTA HOMUS - 200G","uni"],["BURGER 100 - CAIXA","uni"],["BURGER 160 - CAIXA","uni"]]}],"prep":[{"g":"PRODUTOS","items":[["ALHO 1 KG","uni"],["AÇUCAR 1 KG","uni"],["AGRIAO MACO","uni"],["ALCOOL 1 LITRO","uni"],["ALECRIM MACO","uni"],["ALFACE PE","uni"],["AZEITE GALAO 5 LITROS","uni"],["BOBINA 25X30 ROLO","uni"],["BOBINA 30X40 ROLO","uni"],["BOBINA 40X60 ROLO","uni"],["BRIE 1KG","uni"],["BUCHA AMARELA","uni"],["CAFÉ 500g","uni"],["CALDO GALINHA 1kg","uni"],["CANDIDA 5 LITROS","uni"],["CEBOLA BRANCA SACO 18KG","uni"],["CEBOLA ROXA SACO 18KG","uni"],["CHEDDAR BARRA 2,27KG","uni"],["CHEDDAR BISNAGA 1,5KG","uni"],["COENTRO MACO","uni"],["COLORAL 1KG","uni"],["COMINHO 1 KG","uni"],["CREME DE LEITE 1 LITRO","uni"],["DESIN. ALFACE EM PO","uni"],["DETERGENTE 5 LITROS","uni"],["F. TRIGO PACOTE 5KG","uni"],["FIBRAÇO","uni"],["FILTRO DE CAFE CAIXA","uni"],["GERFELIM BRANCO 1KG","uni"],["GORGONZOLA PECA","uni"],["GRÃO DE BICO 500G","uni"],["GRÃO DE BICO LATA","uni"],["INTERFOLHA PACOTE","uni"],["KETCHUP BAG 2KG","uni"],["LEITE CAIXA COM 12","uni"],["LIMÃO SACO 18KG","uni"],["LUVA CAIXA","uni"],["MANJERICÃO MACO","uni"],["ACUCAR MASCAVO 1 KG","uni"],["MOLHO INGLES 1 LITRO","uni"],["MOLHO SHOYO 1 LITRO","uni"],["MOSTARDA BAG 2 KG","uni"],["OLEO CAIXA 20 UNIDADES","uni"],["OVO CAIXA","uni"],["OVO EM PÓ CAIXA 5 KG","uni"],["PAPRICA PICANTE 1 KG","uni"],["PERFLEX ROLO","uni"],["PIM DEDO MOÇA CAIXA","uni"],["PIM TABASCO","uni"],["PIMENTA REINO 1 KG","uni"],["PIMENTA SIRIA 1 KG","uni"],["QUEIJO PRATO TIROLEZ PECA","uni"],["PRODUTO AZUL 5 LITROS","uni"],["RUCULA MACO","uni"],["SACO DE LIXO 60L PACOTE","uni"],["SACO LIXO 100L PACOTE","uni"],["SACO VACUO 15X20 PACOTE","uni"],["SACO VACUO 20X30 PACOTE","uni"],["SACO VACUO 25X35 PACOTE","uni"],["SAL 1 KG","uni"],["SALSINHA MACO","uni"],["TOUCA CAIXA","uni"],["ETIQUETA VALIDADE ROLO","uni"]]}]};
+const LOGO_W=128, LOGO_H=126;
+const LOGO_B64 = document.querySelector(".lg99").src.split(",")[1];
+const UNIDADES_99 = ["99 Matriz — Delivery","99 Penha","99 Vila Mariana","99 Perdizes","99 Campo Belo"];
+const SIGLAS = {"99 Matriz — Delivery":"MTZ","99 Penha":"PEN","99 Vila Mariana":"VMA","99 Perdizes":"PDZ","99 Campo Belo":"CBL","99 Matriz — Salão":"SAL","Preparação":"PRE","Estoque Central":"EST"};
+const ESTOQUE = "Estoque Central";
+
+const SALAO = "99 Matriz — Salão";
+const UNIDADES_ALL = [...UNIDADES_99.slice(0,1), SALAO, ...UNIDADES_99.slice(1)];
+const catOf = (flow,unit) => flow.cat==="u99" ? (unit===SALAO?"salao":"u99") : flow.cat;
+const FLOWS = [
+  {sec:"📦 Solicitar abastecimento", items:[
+    {id:"sol-u99",  kind:"sol", name:"Unidades 99", cat:"u99",  units:UNIDADES_ALL},
+    {id:"sol-prep", kind:"sol", name:"Preparação",  cat:"prep", units:["Preparação"]},
+  ]},
+  {sec:"🚚 Envio do Estoque Central", items:[
+    {id:"env-u99",  kind:"env", name:"Unidades 99", cat:"u99",  units:UNIDADES_ALL},
+    {id:"env-prep", kind:"env", name:"Preparação",  cat:"prep", units:["Preparação"]},
+  ]},
+];
+const KIND = {
+  sol:{label:"Solicitação de abastecimento", title:"SOLICITAÇÃO DE ABASTECIMENTO", pre:"SOL"},
+  env:{label:"Envio do Estoque Central",     title:"ENVIO DO ESTOQUE CENTRAL",     pre:"ENV"},
+  ret:{label:"Retorno da Preparação",        title:"RETORNO DA PREPARAÇÃO",        pre:"RET"},
+};
+const INT_UNITS = ["uni","rolo","cx","pct"];   // unidades que não aceitam fração
+const HIGH = {kg:50, def:100};                  // quantidades que pedem confirmação
+
+/* ===================== UTILIDADES ===================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/\s+/g," ").trim();
+const isInt = u => u !== "kg";
+const fmtQ = (n,u) => isInt(u) ? String(Math.round(n)) : (Math.round(n*1000)/1000).toString().replace(".",",");
+const pad = n => String(n).padStart(2,"0");
+const fmtDate = d => `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`;
+const fmtTime = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2200);}
+function modal(title, html, buttons){
+  const md=$("#md");
+  md.innerHTML=`<h3>${title}</h3><div class="bd">${html}</div><div class="btns"></div>`;
+  const box=md.querySelector(".btns");
+  (buttons||[{label:"OK",cls:"b-ink"}]).forEach(b=>{
+    const el=document.createElement("button");el.className="big "+(b.cls||"b-soft");el.textContent=b.label;
+    el.onclick=()=>{closeModal(); b.fn && b.fn();};box.appendChild(el);
+  });
+  $("#ov").classList.add("on");
+}
+function closeModal(){$("#ov").classList.remove("on");}
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));window.scrollTo(0,0);}
+
+/* ===================== ESTADO ===================== */
+let S = null;  // operação em andamento (fica só na memória desta tela)
+
+function newSession(flow){
+  const unit = flow.units.length===1 ? flow.units[0] : "";
+  return {
+    flow, kind:KIND[flow.kind],
+    groups: unit ? buildGroups(catOf(flow,unit)) : [], cat: unit ? catOf(flow,unit) : null,
+    unit,
+    resp:"", qty:{}, bad:{}, reviewed:new Set(), open:new Set(),
+    pedido:null, req:{}, dec:{}, part:{}, showAll:false, manual:false,
+    code:null, version:0, lastSig:null, when:null,
+  };
+}
+const buildGroups = cat => CATALOGS[cat].map(g=>({g:g.g, items:g.items.map(([n,u])=>({n,u}))}));
+function setUnit(u){
+  S.unit=u; const c=u?catOf(S.flow,u):null;
+  if(c!==S.cat){S.cat=c;S.groups=c?buildGroups(c):[];S.qty={};S.bad={};S.reviewed=new Set();S.open=new Set();}
+}
+const itemId = (gi,ii) => `g${gi}i${ii}`;
+function eachItem(fn){S.groups.forEach((g,gi)=>g.items.forEach((it,ii)=>fn(it,itemId(gi,ii),gi,ii)));}
+function getItem(id){const m=id.match(/^g(\d+)i(\d+)$/);return S.groups[+m[1]].items[+m[2]];}
+const usePedido = () => S.flow.kind==="env" && !!S.pedido;
+
+/* ===================== TELA INICIAL ===================== */
+function renderHome(){
+  let h=`<div class="hero"><b>O que você vai fazer agora?</b><p>Escolha a operação. A ferramenta já tem a lista de mercadorias certa para cada uma.</p></div>`;
+  FLOWS.forEach(sec=>{
+    h+=`<h2 class="sec">${sec.sec}</h2><div class="tiles">`;
+    sec.items.forEach(f=>{
+      h+=`<button class="tile${f.soon?" soon":""}${f.wide?" wide":""}" data-flow="${f.id}">
+            <span class="k">${f.kind==="env"?"Enviar para":"Pedido de"}</span>
+            <span class="n">${esc(f.name)}</span></button>`;
+    });
+    h+=`</div>`;
+  });
+  h+=`<div class="foot">99 HUB · piloto · nada é salvo nesta tela</div>`;
+  $("#homeBody").innerHTML=h;
+}
+$("#homeBody").addEventListener("click",e=>{
+  const b=e.target.closest("[data-flow]");if(!b)return;
+  const f=FLOWS.flatMap(s=>s.items).find(x=>x.id===b.dataset.flow);
+  if(f.soon){modal("Em breve",`<p><b>${esc(f.name)}</b> ainda não está disponível. A lista de mercadorias desta operação está sendo preparada.</p>`);return;}
+  openFlow(f);
+});
+
+/* ===================== FORMULÁRIO ===================== */
+function openFlow(flow){
+  S=newSession(flow);
+  $("#fKind").textContent=S.kind.label;
+  $("#fTitle").textContent=flow.kind==="ret"?"Preparação → Estoque":flow.name;
+  $("#q").value="";
+  renderPedidoBox();
+  renderIdCard();
+  renderGroups();
+  show("form");
+}
+
+function renderPedidoBox(){
+  const box=$("#pedidoBox");
+  if(S.flow.kind!=="env"){box.innerHTML="";$("#formMain").style.display="";return;}
+  if(S.pedido){
+    box.innerHTML=`<div class="pedinfo"><div class="x">Pedido carregado<br><b>${esc(S.pedido.code||"sem código")}</b> · ${esc(S.pedido.unit||"")}<br>${S.pedido.n} itens pedidos${S.pedido.when?" · "+esc(S.pedido.when):""}</div>
+      <button class="back" style="background:var(--ok)" id="pedSwap">Trocar</button></div>
+      <p class="hint">Para cada item, toque em <b>TUDO</b>, <b>PARCIAL</b> ou <b>SEM ESTOQUE</b>. Para mandar algo que não foi pedido, use a busca.</p>`;
+    $("#formMain").style.display="";
+    $("#pedSwap").onclick=()=>modal("Trocar o pedido?","<p>As marcações feitas neste envio serão apagadas.</p>",[
+      {label:"SIM, TROCAR PEDIDO",cls:"b-ink",fn:()=>{openFlow(S.flow);}},{label:"Cancelar"}]);
+    return;
+  }
+  if(S.manual){
+    box.innerHTML=`<div class="card"><b>Envio sem pedido</b><p class="hint">Preencha as quantidades enviadas. <button class="linkbtn" id="pedBack">Prefiro colar o pedido</button></p></div>`;
+    $("#formMain").style.display="";
+    $("#pedBack").onclick=()=>{if(Object.keys(S.qty).length){modal("Voltar para o pedido?","<p>As quantidades preenchidas serão apagadas.</p>",[{label:"SIM",cls:"b-ink",fn:()=>openFlow(S.flow)},{label:"Cancelar"}]);}else openFlow(S.flow);};
+    return;
+  }
+  box.innerHTML=`<div class="card pedido">
+      <b>1. Cole aqui o pedido recebido no WhatsApp</b>
+      <p class="hint" style="margin-bottom:8px">No WhatsApp, segure o dedo sobre a mensagem do pedido, toque em <b>Copiar</b> e cole abaixo.</p>
+      <div class="field"><textarea id="pedTxt" placeholder="Cole aqui a mensagem do pedido..."></textarea></div>
+      <div class="btns" style="margin-top:8px">
+        <button class="big b-soft" id="pedPaste">📋 COLAR DA ÁREA DE TRANSFERÊNCIA</button>
+        <button class="big b-acc" id="pedLoad">CARREGAR PEDIDO</button>
+      </div>
+      <p class="hint" style="text-align:center;margin-top:12px">Não tem o pedido? <button class="linkbtn" id="pedManual">Fazer envio sem pedido</button></p>
+    </div>`;
+  $("#formMain").style.display="none";
+  $("#pedPaste").onclick=async()=>{
+    try{const t=await navigator.clipboard.readText();$("#pedTxt").value=t;if(t)loadPedido();else toast("Nada copiado ainda");}
+    catch(e){toast("Toque na caixa e use Colar");$("#pedTxt").focus();}
+  };
+  $("#pedLoad").onclick=loadPedido;
+  $("#pedManual").onclick=()=>{S.manual=true;renderPedidoBox();renderIdCard();renderGroups();};
+}
+
+function parsePedido(txt){
+  const t=String(txt||"").replace(/\r/g,"");
+  if(!/SOLICITA[ÇC][ÃA]O DE ABASTECIMENTO/i.test(t)) return {err:"Esse texto não parece um pedido gerado pelo 99 HUB. Copie a mensagem inteira do pedido, desde a primeira linha."};
+  const clean=s=>s.replace(/[*_]/g,"").trim();
+  const code=(t.match(/C[óo]digo:\**\s*([A-Z0-9-]+)/)||[])[1]||"";
+  const unit=clean((t.match(/Unidade:\**([^\n]+)/)||[])[1]||"");
+  const resp=clean((t.match(/Respons[áa]vel:\**([^\n]+)/)||[])[1]||"");
+  const when=clean((t.match(/Data:\**([^\n]+)/)||[])[1]||"");
+  const items=[];
+  t.split("\n").forEach(line=>{
+    const m=line.match(/^\s*[•·]\s*(.+?)\s+—\s+\**\s*([\d.,]+)\s*\**\s*_?\s*([A-Za-zÀ-ÿ]+)?/);
+    if(m){const q=parseFloat(m[2].replace(/\./g,"").replace(",","."));if(q>0)items.push({n:clean(m[1]),q,u:(m[3]||"").toLowerCase()});}
+  });
+  if(!items.length) return {err:"Não encontrei nenhuma mercadoria no texto colado. Confira se copiou a mensagem inteira."};
+  return {code,unit,resp,when,items};
+}
+
+function loadPedido(){
+  const p=parsePedido($("#pedTxt").value);
+  if(p.err){modal("Não consegui ler o pedido",`<p>${esc(p.err)}</p>`);return;}
+  if(p.unit && !S.flow.units.includes(p.unit)){
+    modal("Pedido de outra operação",`<p>Este pedido é de <b>${esc(p.unit)}</b>, mas você abriu o envio para <b>${esc(S.flow.name)}</b>.</p><p>Volte ao início e abra o envio correto.</p>`);return;
+  }
+  if(p.unit) setUnit(p.unit);
+  else if(!S.cat){ modal("Não consegui ler a unidade",`<p>O pedido não informa a unidade. Copie a mensagem inteira, desde a primeira linha.</p>`); return; }
+  // casar itens com o catálogo
+  const idx={};eachItem((it,id)=>{idx[norm(it.n)]=id;});
+  const fora=[];
+  p.items.forEach(x=>{
+    let id=idx[norm(x.n)];
+    if(!id){
+      let fg=S.groups.findIndex(g=>g.extra);
+      if(fg<0){S.groups.push({g:"FORA DO CATÁLOGO",items:[],extra:true});fg=S.groups.length-1;}
+      S.groups[fg].items.push({n:x.n,u:x.u||"uni"});
+      id=itemId(fg,S.groups[fg].items.length-1);idx[norm(x.n)]=id;fora.push(x.n);
+    }
+    S.req[id]=(S.req[id]||0)+x.q;
+  });
+  S.pedido={code:p.code,unit:p.unit,resp:p.resp,when:p.when,n:Object.keys(S.req).length};
+  renderPedidoBox();renderIdCard();renderGroups();
+  if(fora.length) modal("Atenção",`<p>Estes itens do pedido não estão na lista desta operação e foram colocados em <b>FORA DO CATÁLOGO</b>:</p><ul>${fora.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`);
+  else toast(`Pedido carregado: ${S.pedido.n} itens`);
+}
+
+function renderIdCard(){
+  const f=S.flow, k=f.kind;
+  if(k==="env" && !S.pedido && !S.manual){$("#idCard").style.display="none";return;}
+  $("#idCard").style.display="";
+  let unitLabel = k==="sol"?"Unidade que está pedindo":k==="env"?"Enviando para":"Origem";
+  let unitField;
+  if(f.units.length===1 || (k==="env" && S.pedido && S.pedido.unit)) unitField=`<div class="fixed">${esc(S.unit)}</div>`;
+  else unitField=`<select id="fUnit"><option value="">Toque para escolher...</option>${f.units.map(u=>`<option${u===S.unit?" selected":""}>${esc(u)}</option>`).join("")}</select>`;
+  const other = k==="sol"?["Pedido para",ESTOQUE]:k==="env"?["Saindo de",ESTOQUE]:["Destino",ESTOQUE];
+  const now=new Date();
+  $("#idCard").innerHTML=`
+    ${k==="sol"?`<ol class="steps" style="margin-bottom:12px"><li>Escolha a unidade e escreva seu nome</li><li>Abra cada setor e coloque as quantidades</li><li>Toque em <b>revisado</b> em cada setor</li><li>Toque em <b>GERAR LISTA</b></li></ol>`:""}
+    <div class="field" id="fuWrap"><label>${unitLabel}</label>${unitField}</div>
+    <div class="field"><label>${other[0]}</label><div class="fixed">${other[1]}</div></div>
+    <div class="field" id="frWrap"><label>Seu nome (responsável)</label><input id="fResp" type="text" autocomplete="name" placeholder="Escreva seu nome" value="${esc(S.resp)}"></div>
+    <div class="field"><label>Data e horário <span style="font-weight:400;color:var(--muted)">(automático)</span></label>
+      <div class="when"><div class="fixed" id="fDate">${fmtDate(now)}</div><div class="fixed" id="fTime">${fmtTime(now)}</div></div></div>`;
+  const u=$("#fUnit"); if(u)u.onchange=()=>{
+    const nv=u.value, nc=nv?catOf(S.flow,nv):null;
+    $("#fuWrap").classList.remove("err");
+    if(S.cat && nc!==S.cat && Object.keys(S.qty).length){
+      u.value=S.unit;
+      modal("Trocar a unidade?",`<p><b>${esc(nv||"nenhuma")}</b> usa outra lista de mercadorias. As quantidades já preenchidas serão apagadas.</p>`,[
+        {label:"SIM, TROCAR",cls:"b-ink",fn:()=>{setUnit(nv);renderIdCard();renderGroups();}},{label:"Cancelar"}]);
+      return;
+    }
+    const changedCat=nc!==S.cat; setUnit(nv); if(changedCat)renderGroups();
+  };
+  $("#fResp").oninput=e=>{S.resp=e.target.value;$("#frWrap").classList.remove("err");};
+}
+setInterval(()=>{const d=$("#fDate");if(d&&S){const n=new Date();d.textContent=fmtDate(n);$("#fTime").textContent=fmtTime(n);}},20000);
+
+function rowHTML(it,id){
+  const step = (val)=>`<div class="step"><button data-a="mn" aria-label="menos">−</button><input class="q" data-id="${id}" inputmode="${isInt(it.u)?"numeric":"decimal"}" value="${val}" placeholder="0" autocomplete="off"><button data-a="pl" aria-label="mais">+</button></div>`;
+  if(usePedido() && S.req[id]!=null){
+    const r=S.req[id];
+    return `<div class="row req" data-id="${id}">
+      <div class="top"><div class="nm">${esc(it.n)}<br><span class="un">${esc(it.u)}</span></div>
+      <div class="ped">Pedido<br><b>${fmtQ(r,it.u)}</b> ${esc(it.u)}</div></div>
+      <div class="dec"><button data-d="tudo">TUDO</button><button data-d="parcial">PARCIAL</button><button data-d="zero">SEM ESTOQUE</button></div>
+      <div class="pq">Quantos vai enviar? ${step(S.part[id]!=null?fmtQ(S.part[id],it.u):"")}</div>
+      <div class="msg"></div></div>`;
+  }
+  return `<div class="row" data-id="${id}"><div class="nm">${esc(it.n)}<br><span class="un">${esc(it.u)}</span></div>${step(S.qty[id]!=null?fmtQ(S.qty[id],it.u):"")}<div class="msg"></div></div>`;
+}
+
+function renderGroups(){
+  if(!S.cat){ $("#groups").innerHTML=`<div class="empty" style="font-size:16px;padding:30px 14px">👆 Escolha a unidade acima para ver a lista de mercadorias.</div>`; $("#q").parentElement.style.display="none"; paintBar(); return; }
+  $("#q").parentElement.style.display="";
+  const ped=usePedido();
+  let h="";
+  S.groups.forEach((g,gi)=>{
+    h+=`<div class="grp" data-g="${gi}"><button class="gh" data-a="tg"><span class="chev">›</span><span class="gn">${esc(g.g)}</span><span class="cnt"></span><span class="st"></span></button><div class="gb">`;
+    g.items.forEach((it,ii)=>{h+=rowHTML(it,itemId(gi,ii));});
+    if(!ped) h+=`<button class="rev" data-a="rev"></button>`;
+    h+=`</div></div>`;
+  });
+  if(ped) h+=`<button class="allbtn" id="allBtn">${S.showAll?"Mostrar só os itens do pedido":"Mostrar todos os itens da lista"}</button>`;
+  $("#groups").innerHTML=h;
+  if(ped){
+    // abre os setores que têm itens pedidos
+    S.groups.forEach((g,gi)=>{if(g.items.some((_,ii)=>S.req[itemId(gi,ii)]!=null))S.open.add(gi);});
+    $("#allBtn").onclick=()=>{S.showAll=!S.showAll;renderGroups();};
+  }
+  document.querySelectorAll(".row").forEach(r=>paintRow(r.dataset.id));
+  applyVisibility();
+  S.groups.forEach((_,gi)=>paintGroup(gi));
+  paintBar();
+}
+
+function applyVisibility(){
+  const q=norm($("#q").value);
+  const ped=usePedido();
+  S.groups.forEach((g,gi)=>{
+    const el=document.querySelector(`.grp[data-g="${gi}"]`);
+    let any=false;
+    g.items.forEach((it,ii)=>{
+      const id=itemId(gi,ii), row=el.querySelector(`.row[data-id="${id}"]`);
+      let vis;
+      if(q) vis=norm(it.n).includes(q);
+      else if(ped) vis=S.showAll || S.req[id]!=null || S.qty[id]>0;
+      else vis=true;
+      row.classList.toggle("hide",!vis); if(vis)any=true;
+    });
+    el.style.display=any?"":"none";
+    el.classList.toggle("open", q ? any : S.open.has(gi));
+  });
+  let em=document.getElementById("noRes");
+  const shown=[...document.querySelectorAll(".grp")].some(e=>e.style.display!=="none");
+  if(!shown){ if(!em){em=document.createElement("div");em.id="noRes";em.className="empty";$("#groups").appendChild(em);} em.textContent=q?"Nenhuma mercadoria encontrada com esse nome.":"Nenhum item para mostrar."; }
+  else if(em) em.remove();
+}
+$("#q").addEventListener("input",applyVisibility);
+
+function sentQty(id){
+  if(usePedido() && S.req[id]!=null){
+    const d=S.dec[id]; if(d==="tudo")return S.req[id]; if(d==="zero")return 0; if(d==="parcial")return S.part[id]!=null?S.part[id]:null; return null;
+  }
+  return S.qty[id]>0?S.qty[id]:null;
+}
+
+function paintRow(id){
+  const row=document.querySelector(`.row[data-id="${id}"]`); if(!row)return;
+  const bad=S.bad[id];
+  row.classList.toggle("bad",!!bad);
+  row.querySelector(".msg").textContent=bad||"";
+  if(row.classList.contains("req")){
+    ["tudo","parcial","zero"].forEach(d=>{row.classList.toggle("d-"+d,S.dec[id]===d);row.querySelector(`[data-d="${d}"]`).classList.toggle("on",S.dec[id]===d);});
+  } else row.classList.toggle("filled",S.qty[id]>0);
+}
+
+function groupStats(gi){
+  const g=S.groups[gi]; let filled=0,total=g.items.length,req=0,dec=0,bad=0;
+  g.items.forEach((_,ii)=>{const id=itemId(gi,ii);
+    if(S.bad[id])bad++;
+    if(usePedido()&&S.req[id]!=null){req++;if(S.dec[id] && !(S.dec[id]==="parcial"&&S.part[id]==null))dec++;}
+    if(sentQty(id)>0)filled++;
+  });
+  return {filled,total,req,dec,bad};
+}
+function paintGroup(gi){
+  const el=document.querySelector(`.grp[data-g="${gi}"]`); if(!el)return;
+  const s=groupStats(gi); const ped=usePedido();
+  let st,cls;
+  if(ped && s.req){ const ok=s.dec===s.req && !s.bad; cls=ok?"s-ok":"s-pend"; st=ok?"PRONTO":"FALTA "+(s.req-s.dec);
+    el.querySelector(".cnt").textContent=`${s.dec}/${s.req}`; }
+  else if(ped){ cls=s.filled?"s-pend":"s-none"; st=s.filled?"FORA DO PEDIDO":"";
+    el.querySelector(".cnt").textContent=`${s.filled}/${s.total}`; }
+  else { const rv=S.reviewed.has(gi);
+    cls=rv?"s-ok":s.filled?"s-pend":"s-none"; st=rv?"REVISADO ✓":s.filled?"REVISAR":"NÃO REVISADO";
+    el.querySelector(".cnt").textContent=`${s.filled}/${s.total}`;
+    const rb=el.querySelector(".rev"); if(rb) rb.textContent=rv?"✓ SETOR REVISADO (toque para desfazer)":(s.filled?"✓ Concluí a revisão deste setor":"✓ Revisei, não preciso de nada deste setor");
+  }
+  el.classList.remove("s-ok","s-pend","s-none");el.classList.add(cls);
+  el.querySelector(".st").textContent=st;
+}
+function paintBar(){
+  let items=0; eachItem((_,id)=>{if(sentQty(id)>0)items++;});
+  if(usePedido()){
+    let req=0,dec=0;Object.keys(S.req).forEach(id=>{req++;const d=S.dec[id];if(d&&!(d==="parcial"&&S.part[id]==null))dec++;});
+    $("#barA").innerHTML=`Itens decididos: <b>${dec}/${req}</b>`;
+    $("#barB").innerHTML=`Itens enviados: <b>${items}</b>`;
+  } else {
+    const vis=S.groups.length; const rv=S.reviewed.size;
+    $("#barA").innerHTML=`Itens preenchidos: <b>${items}</b>`;
+    $("#barB").innerHTML=`Setores revisados: <b>${rv}/${vis}</b>`;
+  }
+  $("#fBar").style.display = (S.flow.kind==="env" && !S.pedido && !S.manual) ? "none" : "";
+}
+
+/* leitura e validação de quantidade */
+function readQty(raw,u){
+  let s=String(raw).trim();
+  if(s==="")return {v:null};
+  if(/-/.test(s))return {err:"Não pode ser negativo."};
+  s=s.replace(/\s/g,"");
+  if(!/^\d*[.,]?\d*$/.test(s))return {err:"Use só números."};
+  const v=parseFloat(s.replace(",","."));
+  if(isNaN(v))return {err:"Use só números."};
+  if(isInt(u) && /[.,]\d*[1-9]/.test(s))return {err:`Em "${u}" não pode ter fração. Use número inteiro.`};
+  if(!isInt(u) && /[.,]\d{4,}/.test(s))return {err:"Use no máximo 3 casas depois da vírgula."};
+  if(v>9999)return {err:"Quantidade muito alta. Confira."};
+  return {v: v===0?null:v};
+}
+
+function changed(id){
+  const m=id.match(/^g(\d+)i/); const gi=+m[1];
+  if(S.reviewed.has(gi)){S.reviewed.delete(gi);toast("Setor voltou para revisão pendente");}
+  paintRow(id);paintGroup(gi);paintBar();
+}
+
+$("#groups").addEventListener("input",e=>{
+  const inp=e.target.closest("input.q"); if(!inp)return;
+  const id=inp.dataset.id, it=getItem(id), r=readQty(inp.value,it.u);
+  const isReq=usePedido()&&S.req[id]!=null;
+  if(r.err){S.bad[id]=r.err; if(isReq)delete S.part[id]; else delete S.qty[id];}
+  else{
+    delete S.bad[id];
+    if(isReq){
+      if(r.v==null)delete S.part[id];
+      else if(r.v>=S.req[id]){S.part[id]=r.v;S.bad[id]=`Parcial tem que ser menor que o pedido (${fmtQ(S.req[id],it.u)}). Se vai mandar tudo, toque em TUDO.`;}
+      else S.part[id]=r.v;
+    } else { if(r.v==null)delete S.qty[id]; else S.qty[id]=r.v; }
+  }
+  changed(id);
+});
+$("#groups").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b)return;
+  const grp=b.closest(".grp"); const gi=grp?+grp.dataset.g:null;
+  if(b.dataset.a==="tg"){ if(S.open.has(gi))S.open.delete(gi); else S.open.add(gi); if(!$("#q").value)grp.classList.toggle("open"); return;}
+  if(b.dataset.a==="rev"){
+    const s=groupStats(gi);
+    if(s.bad){modal("Corrija antes",`<p>Há quantidades com erro neste setor (em vermelho).</p>`);return;}
+    if(S.reviewed.has(gi))S.reviewed.delete(gi); else {S.reviewed.add(gi); S.open.delete(gi); grp.classList.remove("open"); grp.scrollIntoView({block:"nearest"});}
+    paintGroup(gi);paintBar();return;
+  }
+  const row=b.closest(".row"); if(!row)return; const id=row.dataset.id; const it=getItem(id);
+  if(b.dataset.d){
+    const d=b.dataset.d; S.dec[id]=d; delete S.bad[id];
+    if(d==="parcial"){ setTimeout(()=>row.querySelector("input.q").focus(),50); if(S.part[id]!=null&&S.part[id]>=S.req[id]){S.bad[id]=`Parcial tem que ser menor que o pedido (${fmtQ(S.req[id],it.u)}).`;} }
+    changed(id);return;
+  }
+  if(b.dataset.a==="mn"||b.dataset.a==="pl"){
+    const inp=row.querySelector("input.q"); const step=isInt(it.u)?1:0.5;
+    let v=parseFloat(String(inp.value).replace(",","."))||0;
+    v=Math.max(0,Math.round((v+(b.dataset.a==="pl"?step:-step))*1000)/1000);
+    inp.value=v?fmtQ(v,it.u):""; inp.dispatchEvent(new Event("input",{bubbles:true}));
+  }
+});
+
+function hasData(){return S && (Object.keys(S.qty).length||Object.keys(S.dec).length||S.pedido);}
+$("#fBack").onclick=()=>{
+  if(hasData()) modal("Sair sem gerar a lista?","<p>Tudo o que foi preenchido nesta tela será perdido.</p>",[
+    {label:"CONTINUAR PREENCHENDO",cls:"b-acc"},{label:"Sair e perder",fn:()=>{S=null;show("home");}}]);
+  else {S=null;show("home");}
+};
+window.addEventListener("beforeunload",e=>{if(hasData()){e.preventDefault();e.returnValue="";}});
+
+/* ===================== GERAR LISTA ===================== */
+$("#genBtn").onclick=()=>{
+  const f=S.flow, errs=[];
+  if(!S.unit){errs.push("Escolha a unidade.");$("#fuWrap")&&$("#fuWrap").classList.add("err");}
+  if(S.resp.trim().length<2){errs.push("Escreva seu nome.");$("#frWrap").classList.add("err");}
+  const bad=Object.keys(S.bad); if(bad.length)errs.push(`Corrija ${bad.length} quantidade(s) em vermelho.`);
+  let items=0; eachItem((_,id)=>{if(sentQty(id)>0)items++;});
+  if(usePedido()){
+    const und=Object.keys(S.req).filter(id=>{const d=S.dec[id];return !d||(d==="parcial"&&S.part[id]==null);});
+    if(und.length)errs.push(`Falta decidir ${und.length} item(ns) do pedido: <ul>${und.slice(0,8).map(id=>`<li>${esc(getItem(id).n)}</li>`).join("")}${und.length>8?"<li>...</li>":""}</ul>`);
+  } else if(!items) errs.push("A lista está vazia. Preencha pelo menos uma quantidade.");
+  if(errs.length){
+    modal("Falta pouco",`<ul>${errs.map(e=>`<li>${e}</li>`).join("")}</ul>`,[{label:"OK, VOU CORRIGIR",cls:"b-acc",fn:()=>{
+      const first=document.querySelector(".field.err, .row.bad"); if(first){const gi=first.closest(".grp");if(gi){S.open.add(+gi.dataset.g);gi.classList.add("open");}first.scrollIntoView({behavior:"smooth",block:"center"});}
+    }}]);
+    return;
+  }
+  const warn=[];
+  if(!usePedido()){
+    const pend=S.groups.map((g,gi)=>S.reviewed.has(gi)?null:g.g).filter(Boolean);
+    if(pend.length)warn.push(`<b>Setores ainda não revisados:</b><ul>${pend.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`);
+  }
+  const high=[]; eachItem((it,id)=>{const q=sentQty(id);if(q && q>=(it.u==="kg"?HIGH.kg:HIGH.def))high.push(`${esc(it.n)}: <b>${fmtQ(q,it.u)} ${esc(it.u)}</b>`);});
+  if(high.length)warn.push(`<b>Quantidades altas, confira:</b><ul>${high.map(h=>`<li>${h}</li>`).join("")}</ul>`);
+  if(warn.length) modal("Antes de gerar, confira",warn.join(""),[{label:"VOLTAR E REVISAR",cls:"b-acc"},{label:"Gerar mesmo assim",fn:buildAndShow}]);
+  else buildAndShow();
+};
+
+function buildList(){
+  const ped=usePedido(), groups=[], faltas=[]; let total=0,cTudo=0,cParc=0,cZero=0,cExtra=0;
+  S.groups.forEach((g,gi)=>{
+    const rows=[];
+    g.items.forEach((it,ii)=>{
+      const id=itemId(gi,ii), q=sentQty(id);
+      if(ped && S.req[id]!=null){
+        const d=S.dec[id], r=S.req[id];
+        if(d==="tudo"){cTudo++;rows.push({n:it.n,u:it.u,q});}
+        else if(d==="parcial"){cParc++;rows.push({n:it.n,u:it.u,q,st:"p",r});faltas.push({n:it.n,u:it.u,q,r,st:"p"});}
+        else {cZero++;faltas.push({n:it.n,u:it.u,q:0,r,st:"z"});}
+      } else if(q>0){ if(ped){cExtra++;rows.push({n:it.n,u:it.u,q,st:"x"});} else rows.push({n:it.n,u:it.u,q}); }
+    });
+    if(rows.length){groups.push({g:g.g,rows});total+=rows.length;}
+  });
+  return {groups,faltas,total,cTudo,cParc,cZero,cExtra,ped};
+}
+
+function buildAndShow(){
+  const L=buildList();
+  const sig=JSON.stringify([S.unit,S.resp.trim(),L.groups,L.faltas]);
+  const now=new Date();
+  if(!S.code){
+    const rnd=Array.from({length:3},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random()*32)]).join("");
+    S.code=`${S.kind.pre}-${SIGLAS[S.unit]||"XXX"}-${pad(now.getDate())}${pad(now.getMonth()+1)}${String(now.getFullYear()).slice(2)}-${pad(now.getHours())}${pad(now.getMinutes())}-${rnd}`;
+    S.version=1;
+  } else if(sig!==S.lastSig){ S.version++; }
+  if(sig!==S.lastSig) S.when=now;
+  S.lastSig=sig; S.list=L;
+  renderDoc(); show("list");
+}
+
+function headerInfo(){
+  const k=S.flow.kind, d=S.when;
+  const info=[];
+  if(k==="sol"){info.push(["Unidade",S.unit],["Para",ESTOQUE]);}
+  else if(k==="env"){info.push(["De",ESTOQUE],["Para",S.unit]); if(S.pedido&&S.pedido.code)info.push(["Pedido",S.pedido.code]);}
+  else {info.push(["Origem",S.unit],["Destino",ESTOQUE]);}
+  info.push(["Responsável",S.resp.trim()],["Data",`${fmtDate(d)} às ${fmtTime(d)}`]);
+  return info;
+}
+const codeTxt=()=>S.code+(S.version>1?` (CORREÇÃO ${S.version})`:"");
+
+function renderDoc(){
+  const L=S.list;
+  let h=`<div class="doc"><div class="dh"><div class="ty">99 HUB · ${S.kind.title}</div><div class="cd">${esc(S.code)}</div></div>`;
+  if(S.version>1)h+=`<div class="ver">⚠️ CORREÇÃO ${S.version}: esta lista substitui a versão anterior com o mesmo código.</div>`;
+  h+=`<div class="meta">${headerInfo().map(([a,b])=>`<span>${a}</span><b>${esc(b)}</b>`).join("")}</div>`;
+  if(L.ped){
+    h+=`<div class="sumrow"><div style="background:var(--ok-soft);color:var(--ok)"><b>${L.cTudo}</b>completos</div><div style="background:var(--warn-soft);color:var(--warn)"><b>${L.cParc}</b>parciais</div><div style="background:var(--bad-soft);color:var(--bad)"><b>${L.cZero}</b>sem estoque</div>${L.cExtra?`<div style="background:#e5eefa;color:#1a5fb4"><b>${L.cExtra}</b>fora do pedido</div>`:""}</div>`;
+    if(L.faltas.length)h+=`<div class="faltas"><h4>⚠️ FALTAS — não vai tudo o que foi pedido</h4>${L.faltas.map(f=>`<div>• ${esc(f.n)}: pedido ${fmtQ(f.r,f.u)}, ${f.st==="z"?"<b>SEM ESTOQUE</b>":`vai <b>${fmtQ(f.q,f.u)}</b>`} <i>${esc(f.u)}</i></div>`).join("")}</div>`;
+  }
+  if(!L.groups.length)h+=`<div class="empty">Nenhuma mercadoria será enviada.</div>`;
+  L.groups.forEach(g=>{
+    h+=`<div class="lg">${esc(g.g)}</div>`;
+    g.rows.forEach(r=>{
+      const tag=r.st==="p"?`<span class="tag p">PARCIAL · pedido ${fmtQ(r.r,r.u)}</span>`:r.st==="x"?`<span class="tag x">FORA DO PEDIDO</span>`:"";
+      h+=`<div class="li"><span class="a">${esc(r.n)} ${tag}</span><span class="u">${esc(r.u)}</span><span class="q">${fmtQ(r.q,r.u)}</span></div>`;
+    });
+  });
+  h+=`<div class="tot"><span>${L.ped?"TOTAL ENVIADO":"TOTAL"}</span><span>${L.total} ${L.total===1?"item":"itens"}</span></div></div>`;
+  $("#doc").innerHTML=h;
+}
+
+/* ===================== MENSAGEM WHATSAPP ===================== */
+function buildMessage(){
+  const L=S.list, out=[];
+  out.push(`*99 HUB · ${S.kind.title}*`);
+  out.push(`*Código:* ${codeTxt()}`);
+  headerInfo().forEach(([a,b])=>out.push(`*${a}:* ${b}`));
+  if(S.version>1)out.push(`_Esta lista substitui a versão anterior com o mesmo código._`);
+  if(L.ped){
+    out.push("");
+    out.push(`✅ Completos: *${L.cTudo}*   ⚠️ Parciais: *${L.cParc}*   ❌ Sem estoque: *${L.cZero}*`+(L.cExtra?`   ➕ Fora do pedido: *${L.cExtra}*`:""));
+    if(L.faltas.length){
+      out.push("");out.push("⚠️ *ATENÇÃO — FALTAS*");
+      L.faltas.forEach(f=>out.push(f.st==="z"?`❌ ${f.n}: pedido ${fmtQ(f.r,f.u)} _${f.u}_, *SEM ESTOQUE*`:`⚠️ ${f.n}: pedido ${fmtQ(f.r,f.u)}, vai *${fmtQ(f.q,f.u)}* _${f.u}_`));
+    }
+  }
+  L.groups.forEach(g=>{
+    out.push("");out.push(`*${g.g}*`);
+    g.rows.forEach(r=>out.push(`• ${r.n} — *${fmtQ(r.q,r.u)}* _${r.u}_`+(r.st==="p"?` ⚠️ (pedido ${fmtQ(r.r,r.u)})`:r.st==="x"?" ➕ (fora do pedido)":"")));
+  });
+  out.push("");
+  out.push(`*${L.ped?"TOTAL ENVIADO":"TOTAL"}: ${L.total} ${L.total===1?"item":"itens"}*`);
+  return out.join("\n");
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true;}catch(e){}
+  const ta=document.createElement("textarea");ta.value=t;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,t.length);
+  let ok=false;try{ok=document.execCommand("copy");}catch(e){} ta.remove(); return ok;
+}
+$("#bCopy").onclick=async()=>{
+  const msg=buildMessage();
+  if(await copyText(msg)) modal("Mensagem copiada ✓",`<p>Agora abra o grupo do WhatsApp, segure o dedo na caixa de mensagem e toque em <b>Colar</b>.</p>`,[{label:"OK",cls:"b-acc"}]);
+  else modal("Não consegui copiar",`<p>Segure o dedo no texto abaixo, selecione tudo e copie:</p><textarea style="width:100%;height:200px">${esc(msg)}</textarea>`);
+};
+$("#bWa").onclick=()=>{ location.href="https://wa.me/?text="+encodeURIComponent(buildMessage()); };
+$("#bEdit").onclick=()=>{show("form");};
+$("#lBack").onclick=()=>{show("form");};
+$("#bNew").onclick=()=>modal("Começar nova operação?","<p>Confira se você já <b>enviou a lista no grupo</b>. Esta lista será apagada da tela.</p>",[
+  {label:"JÁ ENVIEI, COMEÇAR NOVA",cls:"b-ink",fn:()=>{S=null;show("home");}},{label:"Cancelar"}]);
+
+/* ===================== PDF (gerador próprio, sem internet) ===================== */
+function pdfStr(s){
+  const map={"—":"\x97","–":"\x96","•":"\x95","→":"->","✓":"OK","…":"\x85","“":"\x93","”":"\x94","‘":"\x91","’":"\x92","€":"\x80"};
+  let o="";for(const ch of String(s)){ if(map[ch]!=null)o+=map[ch]; else {const c=ch.charCodeAt(0);o+=(c<256&&ch.length===1)?ch:"?";} }
+  return o.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
+}
+function makePDF(){
+  const W=595,H=842,M=36; const pages=[]; let cur,y;
+  const rgb=h=>{const n=parseInt(h.slice(1),16);return `${((n>>16&255)/255).toFixed(3)} ${((n>>8&255)/255).toFixed(3)} ${((n&255)/255).toFixed(3)}`;};
+  const T=(x,yy,s,size,bold,col)=>cur.push(`BT /${bold?"F2":"F1"} ${size} Tf ${rgb(col||"#1f1f1f")} rg ${x} ${yy} Td (${pdfStr(s)}) Tj ET`);
+  const numW=(s,size)=>[...s].reduce((a,c)=>a+(/[0-9]/.test(c)?556:278),0)*size/1000;
+  const TR=(xr,yy,s,size,bold,col)=>T(xr-numW(s,size)*(bold?1.0:1),yy,s,size,bold,col);
+  const R=(x,yy,w,h,col)=>cur.push(`${rgb(col)} rg ${x} ${yy} ${w} ${h} re f`);
+  const Ln=(x1,y1,x2,y2,col,w)=>cur.push(`${rgb(col)} RG ${w||0.5} w ${x1} ${y1} m ${x2} ${y2} l S`);
+  const cut=(s,n)=>s.length>n?s.slice(0,n-1)+"…":s;
+  const newPage=()=>{cur=[];pages.push(cur);y=H-M;
+    R(0,H-30,W,30,"#1f1f1f");cur.push(`q 22 0 0 22 ${M} ${H-26} cm /Im1 Do Q`);T(M+28,H-20,"99 HUB",11,true,"#f5b301");T(M+80,H-20,S.kind.title,9,true,"#ffffff");
+    T(W-M-150,H-20,S.code,9,false,"#dddddd"); y=H-50;};
+  const need=h=>{if(y-h<M+30)newPage();};
+  newPage();
+  // cabeçalho
+  T(M,y-18,S.kind.title,17,true);y-=26;
+  T(M,y-14,"Código: "+codeTxt(),12,true,"#7a5a00");y-=24;
+  headerInfo().forEach(([a,b])=>{T(M,y-11,a+":",10,false,"#666666");T(M+80,y-11,b,10,true);y-=15;});
+  if(S.version>1){y-=4;R(M,y-16,W-2*M,18,"#fff0d9");T(M+6,y-11,`CORREÇÃO ${S.version}: substitui a versão anterior com o mesmo código.`,9,true,"#c77700");y-=20;}
+  const L=S.list; y-=8;
+  if(L.ped){
+    const bw=(W-2*M-18)/4, cells=[["COMPLETOS",L.cTudo,"#1e8f55","#e3f5ea"],["PARCIAIS",L.cParc,"#c77700","#fff0d9"],["SEM ESTOQUE",L.cZero,"#cf3b35","#fde6e5"],["FORA DO PEDIDO",L.cExtra,"#1a5fb4","#e5eefa"]];
+    cells.forEach((c,i)=>{const x=M+i*(bw+6);R(x,y-38,bw,38,c[3]);T(x+8,y-18,String(c[1]),15,true,c[2]);T(x+8,y-31,c[0],7.5,true,c[2]);});
+    y-=48;
+    if(L.faltas.length){
+      need(30);R(M,y-18,W-2*M,18,"#cf3b35");T(M+6,y-12.5,"ATENÇÃO — FALTAS (não vai tudo o que foi pedido)",9.5,true,"#ffffff");y-=18;
+      L.faltas.forEach(f=>{need(16);R(M,y-15,W-2*M,15,"#fde6e5");T(M+6,y-10.5,cut(f.n,52),9,false);T(M+330,y-10.5,`pedido ${fmtQ(f.r,f.u)} ${f.u}`,9,false,"#444444");
+        T(M+430,y-10.5,f.st==="z"?"SEM ESTOQUE":`vai ${fmtQ(f.q,f.u)} ${f.u}`,9,true,f.st==="z"?"#cf3b35":"#c77700");y-=15;});
+      y-=10;
+    }
+  }
+  // tabela
+  const xU=W-M-120, xQ=W-M-60;
+  const thead=()=>{need(20);Ln(M,y,W-M,y,"#1f1f1f",1);T(M+4,y-12,"MERCADORIA",8,true,"#666666");T(xU,y-12,"UNID.",8,true,"#666666");T(xQ,y-12,"QTD.",8,true,"#666666");if(L.ped)T(W-M-30,y-12,"OK",8,true,"#666666");y-=17;};
+  thead();
+  if(!L.groups.length){T(M+4,y-14,"Nenhuma mercadoria será enviada.",10,false,"#666666");y-=20;}
+  L.groups.forEach(g=>{
+    need(40);R(M,y-17,W-2*M,17,"#efede8");T(M+6,y-12,g.g,9.5,true);y-=17;
+    g.rows.forEach((r,i)=>{
+      need(17); if(i%2)R(M,y-16,W-2*M,16,"#faf9f6");
+      let nm=cut(r.n,50);
+      T(M+6,y-11.5,nm,9.5,false);
+      if(r.st==="p")T(M+275,y-11.5,`PARCIAL (pedido ${fmtQ(r.r,r.u)})`,7.5,true,"#c77700");
+      if(r.st==="x")T(M+275,y-11.5,"FORA DO PEDIDO",7.5,true,"#1a5fb4");
+      T(xU,y-11.5,r.u,9,false,"#666666");
+      TR(xQ+30,y-11.5,fmtQ(r.q,r.u),11,true);
+      if(L.ped){cur.push(`0.6 0.6 0.6 RG 0.7 w ${W-M-28} ${y-13} 9 9 re S`);}
+      Ln(M,y-16,W-M,y-16,"#e3dfd6",0.4); y-=16;
+    });
+    y-=4;
+  });
+  need(30);Ln(M,y,W-M,y,"#1f1f1f",1.2);T(M+4,y-15,L.ped?"TOTAL ENVIADO":"TOTAL",11,true);
+  const tt=`${L.total} ${L.total===1?"item":"itens"}`;T(xQ-10,y-15,tt,11,true);y-=30;
+  if(S.flow.kind!=="sol"){
+    need(70);y-=10;T(M,y,"Conferência no recebimento",10,true);y-=34;
+    Ln(M,y,M+240,y,"#1f1f1f",0.6);Ln(M+280,y,W-M,y,"#1f1f1f",0.6);
+    T(M,y-11,"Recebido por (nome e assinatura)",8,false,"#666666");T(M+280,y-11,"Data e hora",8,false,"#666666");y-=20;
+  }
+  // rodapé com paginação
+  pages.forEach((p,i)=>{cur=p;T(M,18,`Gerado pelo 99 HUB · ${S.code}`,7.5,false,"#888888");TR(W-M,18,`${i+1}/${pages.length}`,7.5,false,"#888888");});
+  // montar arquivo
+  const objs=[]; const add=s=>{objs.push(s);return objs.length;};
+  const cat=add(null), pgs=add(null);
+  const f1=add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  const f2=add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  const jpg=atob(LOGO_B64);
+  const im=add(`<< /Type /XObject /Subtype /Image /Width ${LOGO_W} /Height ${LOGO_H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n${jpg}\nendstream`);
+  const kids=[];
+  pages.forEach(p=>{const c=p.join("\n");const cid=add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+    kids.push(add(`<< /Type /Page /Parent ${pgs} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> /XObject << /Im1 ${im} 0 R >> >> /Contents ${cid} 0 R >>`));});
+  objs[cat-1]=`<< /Type /Catalog /Pages ${pgs} 0 R >>`;
+  objs[pgs-1]=`<< /Type /Pages /Kids [${kids.map(k=>k+" 0 R").join(" ")}] /Count ${kids.length} >>`;
+  let out="%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"; const off=[];
+  objs.forEach((o,i)=>{off.push(out.length);out+=`${i+1} 0 obj\n${o}\nendobj\n`;});
+  const xref=out.length;
+  out+=`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("");
+  out+=`trailer\n<< /Size ${objs.length+1} /Root ${cat} 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const bytes=new Uint8Array(out.length);for(let i=0;i<out.length;i++)bytes[i]=out.charCodeAt(i)&255;
+  return new Blob([bytes],{type:"application/pdf"});
+}
+$("#bPdf").onclick=()=>{
+  let blob; try{blob=makePDF();}catch(e){modal("Erro ao gerar o PDF",`<p>${esc(e.message)}</p>`);return;}
+  const name=`${S.code}${S.version>1?"-v"+S.version:""}.pdf`;
+  const file=new File([blob],name,{type:"application/pdf"});
+  const url=URL.createObjectURL(file);
+  let canShare=false; try{canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));}catch(e){}
+  modal("PDF pronto ✓",`<p><b>${esc(name)}</b></p>
+    ${canShare?`<button class="big b-wa" id="pdfShare" style="margin-top:10px">💬 ENVIAR NO WHATSAPP</button>`:""}
+    <a class="big b-ink" id="pdfOpen" href="${url}" target="_blank" rel="noopener" style="margin-top:10px;text-decoration:none">📄 ABRIR PDF</a>
+    <p class="hint" style="margin-top:10px">${canShare?"Toque em ENVIAR NO WHATSAPP e escolha o grupo.":"Abra o PDF e use o botão de compartilhar do próprio celular para mandar no WhatsApp."}</p>`,
+    [{label:"Fechar"}]);
+  if(DL){const op=document.getElementById("pdfOpen");op.onclick=async ev=>{ev.preventDefault();try{await DL.save({filename:name,data:blob});closeModal();}catch(e){if(e&&e.code!=="declined")toast("Não deu para abrir o PDF aqui.");}};}
+  const sh=document.getElementById("pdfShare");
+  if(sh) sh.onclick=async()=>{try{await navigator.share({files:[file],title:name});closeModal();}catch(e){if(e.name!=="AbortError")toast("Não deu para compartilhar. Use ABRIR PDF.");}};
+  setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
+};
+$("#ov").addEventListener("click",e=>{if(e.target.id==="ov")closeModal();});
+window.addEventListener("pageshow",e=>{if(e.persisted){S=null;renderHome();show("home");}});
+let DL=null; try{ if(window.claude&&window.claude.use) window.claude.use("downloads").then(d=>{DL=d;}).catch(()=>{}); }catch(e){}
+renderHome();
+</script>
+</body>
+</html>
