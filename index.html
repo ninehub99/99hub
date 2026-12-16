@@ -189,9 +189,10 @@ body.f-sol #form header.top,body.f-sol #list header.top{background:var(--sol)}bo
   <div class="wrap">
     <div id="doc"></div>
     <div class="btns">
-      <button class="big b-wa" id="bCopy">📋 COPIAR MENSAGEM</button>
-      <button class="big b-ink" id="bWa">💬 ABRIR NO WHATSAPP</button>
-      <button class="big b-line" id="bPdf">📄 GERAR PDF</button>
+      <button class="big b-wa" id="bSend" style="font-size:19px;padding:20px">📤 ENVIAR NO WHATSAPP<br><span style="font-size:13px;font-weight:700;opacity:.9">PDF + mensagem</span></button>
+      <p class="hint" style="text-align:center;margin:0">Outras opções:</p>
+      <button class="big b-line" id="bCopy" style="padding:12px;font-size:15px">📋 Só copiar a mensagem</button>
+      <button class="big b-line" id="bPdf" style="padding:12px;font-size:15px">📄 Só o PDF</button>
       <button class="big b-soft" id="bEdit">✏️ VOLTAR E EDITAR</button>
       <button class="big b-soft" id="bNew" style="margin-top:12px">🏠 NOVA OPERAÇÃO</button>
     </div>
@@ -744,7 +745,27 @@ $("#bCopy").onclick=async()=>{
   if(await copyText(msg)) modal("Mensagem copiada ✓",`<p>Agora abra o grupo do WhatsApp, segure o dedo na caixa de mensagem e toque em <b>Colar</b>.</p>`,[{label:"OK",cls:"b-acc"}]);
   else modal("Não consegui copiar",`<p>Segure o dedo no texto abaixo, selecione tudo e copie:</p><textarea style="width:100%;height:200px">${esc(msg)}</textarea>`);
 };
-$("#bWa").onclick=()=>{ location.href="https://wa.me/?text="+encodeURIComponent(buildMessage()); };
+function copySync(t){
+  const ta=document.createElement("textarea");ta.value=t;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.appendChild(ta);
+  ta.select();ta.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand("copy");}catch(e){} ta.remove(); return ok;
+}
+$("#bSend").onclick=()=>{
+  const msg=buildMessage(); let blob;
+  try{blob=makePDF();}catch(e){modal("Erro ao gerar o PDF",`<p>${esc(e.message)}</p>`);return;}
+  const name=`${S.code}${S.version>1?"-v"+S.version:""}.pdf`;
+  const file=new File([blob],name,{type:"application/pdf"});
+  const copied=copySync(msg);   // garante a mensagem na área de transferência para colar como legenda
+  let can=false; try{can=!!(navigator.canShare&&navigator.canShare({files:[file]}));}catch(e){}
+  if(can){
+    navigator.share({files:[file],text:msg}).then(()=>{
+      modal("Enviado? ✓",`<p>Se a mensagem não apareceu junto com o PDF no WhatsApp, ela já está copiada: segure o dedo na legenda ou na caixa de mensagem e toque em <b>Colar</b>.</p>`,[{label:"OK",cls:"b-acc"}]);
+    }).catch(e=>{ if(e&&e.name==="AbortError")return; noShare(); });
+  } else noShare();
+  function noShare(){
+    modal("Este celular não envia o PDF direto",`<p>${copied?"A mensagem já foi copiada.":""} Toque abaixo para abrir o WhatsApp com a mensagem pronta. Depois, se precisar do PDF, use <b>Só o PDF</b>.</p>`,[
+      {label:"💬 ABRIR WHATSAPP COM A MENSAGEM",cls:"b-wa",fn:()=>{location.href="https://wa.me/?text="+encodeURIComponent(msg);}},{label:"Fechar"}]);
+  }
+};
 $("#bEdit").onclick=()=>{show("form");};
 $("#lBack").onclick=()=>{show("form");};
 $("#bNew").onclick=()=>modal("Começar nova operação?","<p>Confira se você já <b>enviou a lista no grupo</b>. Esta lista será apagada da tela.</p>",[
