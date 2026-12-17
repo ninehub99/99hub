@@ -376,6 +376,17 @@ function parsePedido(txt){
   const when=clean((t.match(/Data:\**([^\n]+)/)||[])[1]||"");
   const totM=t.match(/TOTAL:\**\s*(\d+)\s*ite/i); const total=totM?+totM[1]:null;
   const items=[];
+  const d2=t.match(/HUB2\|([A-Z])\|(\d+)\|([0-9A-Za-z]+)/);
+  if(d2){
+    const cat={U:"u99",S:"salao",P:"prep"}[d2[1]]; if(!cat) return {err:"Código do pedido inválido."};
+    const flat=CATALOGS[cat].flatMap(g=>g.items);
+    if(+d2[2]!==flat.length) return {err:"Este pedido foi feito com outra versão da lista de mercadorias. Peça para a unidade atualizar o 99 HUB e reenviar."};
+    const vals=vDec(d2[3]);
+    if(!vals||vals.length!==flat.length) return {err:"O código do pedido veio cortado ou alterado. Copie a mensagem inteira ou peça para a unidade reenviar."};
+    vals.forEach((v,i)=>{if(v>0){const [n,u]=flat[i];items.push({n,u,q:u==="kg"?v/1000:v});}});
+    if(total!=null && items.length!==total) return {err:`A mensagem veio cortada: encontrei ${items.length} de ${total} itens. Peça para a unidade reenviar.`};
+    return {code,unit,resp,when,items,cat};
+  }
   const dm=t.match(/HUB1\|([A-Z])\|([A-Z0-9-]*)\|([0-9a-z:;,]+)/);
   if(dm){
     const cat={U:"u99",S:"salao",P:"prep"}[dm[1]]; if(!cat) return {err:"Código do pedido inválido."};
@@ -738,6 +749,10 @@ function renderDoc(){
 /* ===================== MENSAGEM WHATSAPP ===================== */
 /* Legenda curta para ir junto do PDF: o WhatsApp corta legendas longas (cerca de 1.024 caracteres).
    A lista completa vai no PDF; para o estoque, a legenda leva um código compacto com todos os itens. */
+/* números autodelimitados: dígitos de continuação (maiúsculas) + último dígito (minúsculo/número), base 31 */
+const V_END="0123456789abcdefghijklmnopqrstu", V_MID="ABCDEFGHIJKLMNOPQRSTUVWXYZvwxyz";
+function vEnc(n){let d=[];do{d.unshift(n%31);n=Math.floor(n/31);}while(n>0);return d.map((x,i)=>i===d.length-1?V_END[x]:V_MID[x]).join("");}
+function vDec(str){const out=[];let acc=0;for(const ch of str){let i=V_MID.indexOf(ch);if(i>=0){acc=acc*31+i;continue;}i=V_END.indexOf(ch);if(i<0)return null;out.push(acc*31+i);acc=0;}return acc?null:out;}
 function buildCaption(){
   const L=S.list, out=[];
   out.push(`*99 HUB · ${S.kind.title}*`);
@@ -754,10 +769,11 @@ function buildCaption(){
   out.push("");
   out.push(`*TOTAL: ${L.total} ${L.total===1?"item":"itens"}* (lista completa no PDF)`);
   if(S.flow.kind==="sol"){
-    const flat=CATALOGS[S.cat].flatMap(g=>g.items.map(i=>i[0])); const pos={};flat.forEach((n,i)=>pos[n]=i);
-    const parts=[]; L.groups.forEach(g=>g.rows.forEach(r=>{ if(pos[r.n]!=null) parts.push(pos[r.n].toString(36)+":"+fmtQ(r.q,r.u)); }));
+    const flat=CATALOGS[S.cat].flatMap(g=>g.items); const q={};
+    L.groups.forEach(g=>g.rows.forEach(r=>{q[r.n]=r.q;}));
+    const data=flat.map(([n,u])=>vEnc(q[n]?Math.round(u==="kg"?q[n]*1000:q[n]):0)).join("");
     out.push("");out.push("_Estoque: copie esta mensagem e cole no 99 HUB._");
-    out.push(`HUB1|${({u99:"U",salao:"S",prep:"P"})[S.cat]}|${S.code}|${parts.join(";")}`);
+    out.push(`HUB2|${({u99:"U",salao:"S",prep:"P"})[S.cat]}|${flat.length}|${data}`);
   }
   return out.join("\n");
 }
