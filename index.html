@@ -167,7 +167,7 @@ body.f-sol #form header.top,body.f-sol #list header.top{background:var(--sol)}bo
             <span class="k">Enviar para</span>
             <span class="n">Unidades 99</span></button><button class="tile k-env" data-flow="env-prep">
             <span class="k">Enviar para</span>
-            <span class="n">Preparação</span></button></div><div class="foot">99 HUB · piloto · nada é salvo nesta tela<br><span style="display:inline-block;margin-top:6px;background:#e3dfd6;color:#444;border-radius:8px;padding:3px 10px;font-weight:700">Versão 1.4 · 17/12</span></div></div>
+            <span class="n">Preparação</span></button></div><div class="foot">99 HUB · piloto · o rascunho fica só neste celular por até 12h<br><span style="display:inline-block;margin-top:6px;background:#e3dfd6;color:#444;border-radius:8px;padding:3px 10px;font-weight:700">Versão 1.4 · 17/12</span></div></div>
 </section>
 
 <!-- ============ FORMULÁRIO ============ -->
@@ -272,7 +272,7 @@ function closeModal(){$("#ov").classList.remove("on");}
 function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));window.scrollTo(0,0);}
 
 /* ===================== ESTADO ===================== */
-let S = null;  // operação em andamento (fica só na memória desta tela)
+let S = null;  // operação em andamento (rascunho guardado só no aparelho; ver RASCUNHO)
 
 function newSession(flow){
   const unit = flow.units.length===1 ? flow.units[0] : "";
@@ -348,7 +348,7 @@ function renderHome(){
     return;
   }
   setTimeout(showInvite,0);
-  h+=`<div class="foot">99 HUB · piloto · nada é salvo nesta tela<br><span style="display:inline-block;margin-top:6px;background:#e3dfd6;color:#444;border-radius:8px;padding:3px 10px;font-weight:700">Versão ${APP_VERSION} · ${APP_DATE}</span></div>`;
+  h+=`<div class="foot">99 HUB · piloto · o rascunho fica só neste celular por até 12h<br><span style="display:inline-block;margin-top:6px;background:#e3dfd6;color:#444;border-radius:8px;padding:3px 10px;font-weight:700">Versão ${APP_VERSION} · ${APP_DATE}</span></div>`;
   $("#homeBody").innerHTML=h;
 }
 $("#homeBody").addEventListener("click",e=>{
@@ -367,7 +367,8 @@ function openFlow(flow){
   renderPedidoBox();
   renderIdCard();
   renderGroups();
-  show("form");
+  show("form"); guardHistory();
+  offerDrafts();
 }
 
 function paintTitle(){
@@ -692,11 +693,68 @@ $("#groups").addEventListener("click",e=>{
 });
 
 function hasData(){return S && (Object.keys(S.qty).length||Object.keys(S.dec).length||S.pedido);}
-$("#fBack").onclick=()=>{
-  if(hasData()) modal("Sair sem gerar a lista?","<p>Tudo o que foi preenchido nesta tela será perdido.</p>",[
-    {label:"CONTINUAR PREENCHENDO",cls:"b-acc"},{label:"Sair e perder",fn:()=>{S=null;show("home");}}]);
+/* Sair: S=null, volta ao início e consome a entrada extra do histórico */
+function leaveToHome(){clearTimeout(draftT);dropDraft();S=null;show("home");if(history.state&&history.state.hub){try{history.back();}catch(e){}}}
+function askLeave(){
+  modal("Quer mesmo sair?","<p>Você tem itens preenchidos. Se sair agora, o que foi preenchido será perdido.</p>",[
+    {label:"CONTINUAR PREENCHENDO",cls:"b-acc"},{label:"Sair",fn:leaveToHome}]);
+}
+$("#fBack").onclick=()=>{ if(hasData()) askLeave(); else leaveToHome(); };
+/* ===================== RASCUNHO NO CELULAR =====================
+   Travas: 1 rascunho por operação+unidade; nunca carrega sozinho (sempre pergunta);
+   apaga ao enviar / sair / começar nova; vence em 12h; descarta se a lista de mercadorias mudou. */
+const DRAFT_PFX="hubDraft:", DRAFT_TTL=12*3600*1000;
+const catSig=c=>{let h=0;const t=JSON.stringify(CATALOGS[c]||"");for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return c+"#"+h;};
+const draftKey=()=>S&&S.unit?DRAFT_PFX+S.flow.id+":"+S.unit:null;
+function lsGet(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}}
+function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
+function allDrafts(){const out=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(DRAFT_PFX)===0)out.push(k);}}catch(e){}
+  return out.map(k=>{const d=lsGet(k);if(!d||!d.t||Date.now()-d.t>DRAFT_TTL||!CATALOGS[d.cat]||d.sig!==catSig(d.cat)){lsDel(k);return null;}d.key=k;return d;}).filter(Boolean);}
+function saveDraft(){
+  const k=draftKey(); if(!k)return;
+  if(!hasData()||S.sentSig===dataSig()){lsDel(k);return;}
+  const hasExtra=S.groups.some(g=>g.extra);
+  const d={t:Date.now(),flow:S.flow.id,unit:S.unit,cat:S.cat,sig:catSig(S.cat),resp:S.resp,qty:S.qty,bad:S.bad,
+    reviewed:[...S.reviewed],req:S.req,dec:S.dec,part:S.part,pedido:S.pedido,showAll:S.showAll,manual:S.manual,
+    groups:hasExtra?S.groups:null,n:Object.keys(S.qty).length+Object.keys(S.dec).length};
+  try{localStorage.setItem(k,JSON.stringify(d));}catch(e){}
+}
+const dataSig=()=>JSON.stringify([S.resp,S.qty,S.dec,S.part,S.req]);
+function dropDraft(){if(!S)return;S.sentSig=dataSig();const k=draftKey();if(k)lsDel(k);}
+let draftT=null; const queueSave=()=>{if(!S)return;clearTimeout(draftT);draftT=setTimeout(saveDraft,400);};
+["input","change","click"].forEach(ev=>document.addEventListener(ev,queueSave));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&S){clearTimeout(draftT);saveDraft();}});
+window.addEventListener("pagehide",()=>{if(S){clearTimeout(draftT);saveDraft();}});
+function restoreDraft(d){
+  const flow=S.flow; S=newSession(flow);
+  S.unit=d.unit;S.cat=d.cat;S.groups=d.groups||buildGroups(d.cat);S.resp=d.resp||"";
+  S.qty=d.qty||{};S.bad=d.bad||{};S.reviewed=new Set(d.reviewed||[]);S.req=d.req||{};S.dec=d.dec||{};S.part=d.part||{};
+  S.pedido=d.pedido||null;S.showAll=!!d.showAll;S.manual=!!d.manual;
+  paintTitle();renderPedidoBox();renderIdCard();renderGroups();
+  toast("Rascunho recuperado. Confira antes de enviar.");
+}
+function whenTxt(t){const d=new Date(t),n=new Date();const hm=fmtTime(d);
+  return (d.toDateString()===n.toDateString()?"hoje":"ontem")+" às "+hm;}
+function offerDrafts(){
+  const ds=allDrafts().filter(d=>d.flow===S.flow.id).sort((a,b)=>b.t-a.t);
+  if(!ds.length)return;
+  const what=S.flow.kind==="env"?"um envio":"um pedido";
+  const btns=ds.slice(0,3).map(d=>({label:ds.length>1?`CONTINUAR: ${d.unit}`:"CONTINUAR DE ONDE PAREI",cls:"b-acc",fn:()=>restoreDraft(d)}));
+  btns.push({label:"Começar do zero",fn:()=>{ds.forEach(d=>lsDel(d.key));}});
+  const lista=ds.slice(0,3).map(d=>`<li><b>${esc(d.unit)}</b>, ${whenTxt(d.t)}${d.resp?` (${esc(d.resp)})`:""}</li>`).join("");
+  modal(`Você tem ${what} não finalizado`,`<p>Ficou guardado neste celular:</p><ul>${lista}</ul><p>Quer continuar de onde parou ou começar do zero?</p>`,btns);
+}
+
+/* Botão/gesto "voltar" do próprio celular: mesma confirmação */
+function guardHistory(){try{if(!(history.state&&history.state.hub))history.pushState({hub:1},"");}catch(e){}}
+window.addEventListener("popstate",()=>{
+  if(!S) return;
+  const onList=document.querySelector("#list.on");
+  if($("#ov").classList.contains("on")){closeModal();guardHistory();return;}
+  if(onList){show("form");guardHistory();return;}
+  if(hasData()){guardHistory();askLeave();}
   else {S=null;show("home");}
-};
+});
 window.addEventListener("beforeunload",e=>{if(hasData()){e.preventDefault();e.returnValue="";}});
 
 /* ===================== GERAR LISTA ===================== */
@@ -867,18 +925,19 @@ $("#bSend").onclick=()=>{
   let can=false; try{can=!!(navigator.canShare&&navigator.canShare({files:[file]}));}catch(e){}
   if(can){
     navigator.share({files:[file],text:msg}).then(()=>{
+      dropDraft();
       modal("Enviado? ✓",`<p>Se a mensagem não apareceu junto com o PDF no WhatsApp, ela já está copiada: segure o dedo na legenda ou na caixa de mensagem e toque em <b>Colar</b>.</p>`,[{label:"OK",cls:"b-acc"}]);
     }).catch(e=>{ if(e&&e.name==="AbortError")return; noShare(); });
   } else noShare();
   function noShare(){
     modal("Este celular não envia o PDF direto",`<p>${copied?"A mensagem já foi copiada.":""} Toque abaixo para abrir o WhatsApp com a mensagem pronta. Depois, se precisar do PDF, use <b>Só o PDF</b>.</p>`,[
-      {label:"💬 ABRIR WHATSAPP COM A MENSAGEM",cls:"b-wa",fn:()=>{location.href="https://wa.me/?text="+encodeURIComponent(msg);}},{label:"Fechar"}]);
+      {label:"💬 ABRIR WHATSAPP COM A MENSAGEM",cls:"b-wa",fn:()=>{dropDraft();location.href="https://wa.me/?text="+encodeURIComponent(msg);}},{label:"Fechar"}]);
   }
 };
 $("#bEdit").onclick=()=>{show("form");};
 $("#lBack").onclick=()=>{show("form");};
 $("#bNew").onclick=()=>modal("Começar nova operação?","<p>Confira se você já <b>enviou a lista no grupo</b>. Esta lista será apagada da tela.</p>",[
-  {label:"JÁ ENVIEI, COMEÇAR NOVA",cls:"b-ink",fn:()=>{S=null;show("home");}},{label:"Cancelar"}]);
+  {label:"JÁ ENVIEI, COMEÇAR NOVA",cls:"b-ink",fn:leaveToHome},{label:"Cancelar"}]);
 
 /* ===================== PDF (gerador próprio, sem internet) ===================== */
 function pdfStr(s){
