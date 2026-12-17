@@ -167,7 +167,7 @@ body.f-sol #form header.top,body.f-sol #list header.top{background:var(--sol)}bo
             <span class="k">Enviar para</span>
             <span class="n">Unidades 99</span></button><button class="tile k-env" data-flow="env-prep">
             <span class="k">Enviar para</span>
-            <span class="n">Preparação</span></button></div><div class="foot">99 HUB · piloto · nada é salvo nesta tela</div></div>
+            <span class="n">Preparação</span></button></div><div class="foot">99 HUB · piloto · nada é salvo nesta tela<br><span style="display:inline-block;margin-top:6px;background:#e3dfd6;color:#444;border-radius:8px;padding:3px 10px;font-weight:700">Versão 1.4 · 17/12</span></div></div>
 </section>
 
 <!-- ============ FORMULÁRIO ============ -->
@@ -225,6 +225,7 @@ const LOGO_B64 = document.querySelector(".lg99").src.split(",")[1];
 const UNIDADES_99 = ["99 Matriz — Delivery","99 Penha","99 Vila Mariana","99 Perdizes","99 Campo Belo"];
 const SIGLAS = {"99 Matriz — Delivery":"MTZ","99 Penha":"PEN","99 Vila Mariana":"VMA","99 Perdizes":"PDZ","99 Campo Belo":"CBL","99 Matriz — Salão":"SAL","Preparação":"PRE","Estoque Central":"EST"};
 const ESTOQUE = "Estoque Central";
+const APP_VERSION = "1.4", APP_DATE = "17/12";
 
 const SALAO = "99 Matriz — Salão";
 const UNIDADES_ALL = [...UNIDADES_99.slice(0,1), SALAO, ...UNIDADES_99.slice(1)];
@@ -347,7 +348,7 @@ function renderHome(){
     return;
   }
   setTimeout(showInvite,0);
-  h+=`<div class="foot">99 HUB · piloto · nada é salvo nesta tela</div>`;
+  h+=`<div class="foot">99 HUB · piloto · nada é salvo nesta tela<br><span style="display:inline-block;margin-top:6px;background:#e3dfd6;color:#444;border-radius:8px;padding:3px 10px;font-weight:700">Versão ${APP_VERSION} · ${APP_DATE}</span></div>`;
   $("#homeBody").innerHTML=h;
 }
 $("#homeBody").addEventListener("click",e=>{
@@ -944,7 +945,7 @@ function makePDF(){
     T(M,y-11,"Recebido por (nome e assinatura)",8,false,"#666666");T(M+280,y-11,"Data e hora",8,false,"#666666");y-=20;
   }
   // rodapé com paginação
-  pages.forEach((p,i)=>{cur=p;T(M,18,`Gerado pelo 99 HUB · ${S.code}`,7.5,false,"#888888");TR(W-M,18,`${i+1}/${pages.length}`,7.5,false,"#888888");});
+  pages.forEach((p,i)=>{cur=p;T(M,18,`Gerado pelo 99 HUB v${APP_VERSION} · ${S.code}`,7.5,false,"#888888");TR(W-M,18,`${i+1}/${pages.length}`,7.5,false,"#888888");});
   // montar arquivo
   const objs=[]; const add=s=>{objs.push(s);return objs.length;};
   const cat=add(null), pgs=add(null);
