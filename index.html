@@ -952,6 +952,11 @@ $("#bPdf").onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(url),10*60*1000);
 };
 $("#ov").addEventListener("click",e=>{if(e.target.id==="ov")closeModal();});
+// Android sem envio de PDF (navegador interno do WhatsApp): tenta abrir no Chrome automaticamente, uma vez.
+try{ if(!window.__forceChrome && needChrome() && !sessionStorage.getItem("hubTriedChrome")){
+  sessionStorage.setItem("hubTriedChrome","1");
+  location.href="intent://"+location.href.split("#")[0].replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=com.android.chrome;end";
+} }catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted){S=null;renderHome();show("home");}});
 let DL=null; try{ if(window.claude&&window.claude.use) window.claude.use("downloads").then(d=>{DL=d;}).catch(()=>{}); }catch(e){}
 renderHome();
