@@ -310,11 +310,9 @@ function renderHome(){
   });
   if(needChrome()){
     const url=location.href.split("#")[0].replace(/^https?:\/\//,"");
-    h=`<div class="hero" style="margin-top:14px;border:3px solid var(--warn);background:var(--warn-soft)">
-      <b style="font-size:17px">⚠️ Neste modo o PDF não é enviado</b>
-      <p style="color:#333">Você abriu o 99 HUB pelo WhatsApp. Aqui dá para preencher, mas o PDF não sai. Abra pelo Chrome:</p>
-      <a class="big b-ink" style="margin-top:10px;text-decoration:none" href="intent://${esc(url)}#Intent;scheme=https;package=com.android.chrome;end">ABRIR NO CHROME</a>
-      <p class="hint" style="margin-top:10px">Para não precisar disso de novo: no Chrome, toque em <b>⋮</b> e depois em <b>Adicionar à tela inicial</b>. Use sempre esse ícone.</p>
+    h=`<div style="margin-top:14px;display:flex;align-items:center;gap:10px;background:var(--warn-soft);border:2px solid var(--warn);border-radius:12px;padding:10px 12px">
+      <span style="flex:1;font-weight:700;font-size:15px">⚠️ O PDF não sai por aqui</span>
+      <a class="b-ink" style="padding:10px 14px;border-radius:10px;font-weight:800;text-decoration:none;white-space:nowrap" href="intent://${esc(url)}#Intent;scheme=https;package=com.android.chrome;end">Abrir no Chrome</a>
     </div>`+h;
   }
   h+=`<div class="foot">99 HUB · piloto · nada é salvo nesta tela</div>`;
