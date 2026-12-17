@@ -374,12 +374,27 @@ function parsePedido(txt){
   const unit=clean((t.match(/Unidade:\**([^\n]+)/)||[])[1]||"");
   const resp=clean((t.match(/Respons[áa]vel:\**([^\n]+)/)||[])[1]||"");
   const when=clean((t.match(/Data:\**([^\n]+)/)||[])[1]||"");
+  const totM=t.match(/TOTAL:\**\s*(\d+)\s*ite/i); const total=totM?+totM[1]:null;
   const items=[];
+  const dm=t.match(/HUB1\|([A-Z])\|([A-Z0-9-]*)\|([0-9a-z:;,]+)/);
+  if(dm){
+    const cat={U:"u99",S:"salao",P:"prep"}[dm[1]]; if(!cat) return {err:"Código do pedido inválido."};
+    const flat=CATALOGS[cat].flatMap(g=>g.items);
+    for(const part of dm[3].split(";")){ if(!part)continue;
+      const [k,qs]=part.split(":"); const it=flat[parseInt(k,36)]; const q=parseFloat(String(qs||"").replace(",","."));
+      if(!it||!(q>0)) return {err:"O código do pedido está incompleto ou foi alterado. Peça para a unidade reenviar."};
+      items.push({n:it[0],q,u:it[1]});
+    }
+    if(total!=null && items.length!==total) return {err:`A mensagem veio cortada: encontrei ${items.length} de ${total} itens. Peça para a unidade reenviar.`};
+    return {code:code||dm[2],unit,resp,when,items,cat};
+  }
   t.split("\n").forEach(line=>{
     const m=line.match(/^\s*[•·]\s*(.+?)\s+—\s+\**\s*([\d.,]+)\s*\**\s*_?\s*([A-Za-zÀ-ÿ]+)?/);
     if(m){const q=parseFloat(m[2].replace(/\./g,"").replace(",","."));if(q>0)items.push({n:clean(m[1]),q,u:(m[3]||"").toLowerCase()});}
   });
   if(!items.length) return {err:"Não encontrei nenhuma mercadoria no texto colado. Confira se copiou a mensagem inteira."};
+  if(total!=null && items.length!==total) return {err:`A mensagem veio cortada: encontrei ${items.length} de ${total} itens. Copie a mensagem inteira ou peça para a unidade reenviar.`};
+  if(total==null) return {err:"A mensagem veio incompleta (sem a linha de TOTAL). Copie a mensagem inteira ou peça para a unidade reenviar."};
   return {code,unit,resp,when,items};
 }
 
@@ -721,6 +736,31 @@ function renderDoc(){
 }
 
 /* ===================== MENSAGEM WHATSAPP ===================== */
+/* Legenda curta para ir junto do PDF: o WhatsApp corta legendas longas (cerca de 1.024 caracteres).
+   A lista completa vai no PDF; para o estoque, a legenda leva um código compacto com todos os itens. */
+function buildCaption(){
+  const L=S.list, out=[];
+  out.push(`*99 HUB · ${S.kind.title}*`);
+  out.push(`*Código:* ${codeTxt()}`);
+  headerInfo().forEach(([a,b])=>out.push(`*${a}:* ${b}`));
+  if(L.ped){
+    out.push("");
+    out.push(`✅ Completos: *${L.cTudo}*   ⚠️ A menos: *${L.cParc}*   ❌ Sem estoque: *${L.cZero}*`+(L.cExtra?`   ➕ Fora do pedido: *${L.cExtra}*`:""));
+    const fl=[];L.faltas.forEach(f=>fl.push(f.st==="z"?`❌ ${f.n}: *SEM ESTOQUE*`:`⚠️ ${f.n}: vai *${fmtQ(f.q,f.u)}* de ${fmtQ(f.r,f.u)}`));
+    if(fl.length){out.push("");out.push("*FALTAS*");let used=out.join("\n").length+120;for(let i=0;i<fl.length;i++){if(used+fl[i].length>900){out.push(`… e mais ${fl.length-i} (ver PDF)`);break;}out.push(fl[i]);used+=fl[i].length+1;}}
+    out.push("");out.push(`*TOTAL ENVIADO: ${L.total} ${L.total===1?"item":"itens"}* (lista completa no PDF)`);
+    return out.join("\n");
+  }
+  out.push("");
+  out.push(`*TOTAL: ${L.total} ${L.total===1?"item":"itens"}* (lista completa no PDF)`);
+  if(S.flow.kind==="sol"){
+    const flat=CATALOGS[S.cat].flatMap(g=>g.items.map(i=>i[0])); const pos={};flat.forEach((n,i)=>pos[n]=i);
+    const parts=[]; L.groups.forEach(g=>g.rows.forEach(r=>{ if(pos[r.n]!=null) parts.push(pos[r.n].toString(36)+":"+fmtQ(r.q,r.u)); }));
+    out.push("");out.push("_Estoque: copie esta mensagem e cole no 99 HUB._");
+    out.push(`HUB1|${({u99:"U",salao:"S",prep:"P"})[S.cat]}|${S.code}|${parts.join(";")}`);
+  }
+  return out.join("\n");
+}
 function buildMessage(){
   const L=S.list, out=[];
   out.push(`*99 HUB · ${S.kind.title}*`);
@@ -758,7 +798,7 @@ function copySync(t){
   ta.select();ta.setSelectionRange(0,t.length);let ok=false;try{ok=document.execCommand("copy");}catch(e){} ta.remove(); return ok;
 }
 $("#bSend").onclick=()=>{
-  const msg=buildMessage(); let blob;
+  const msg=buildCaption(); let blob;
   try{blob=makePDF();}catch(e){modal("Erro ao gerar o PDF",`<p>${esc(e.message)}</p>`);return;}
   const name=`${S.code}${S.version>1?"-v"+S.version:""}.pdf`;
   const file=new File([blob],name,{type:"application/pdf"});
