@@ -314,10 +314,16 @@ function renderHome(){
   if(needChrome()){
     const url=location.href.split("#")[0].replace(/^https?:\/\//,"");
     const inApp=isWebView();
-    h=`<div style="margin-top:14px;display:flex;align-items:center;gap:10px;background:var(--warn-soft);border:2px solid var(--warn);border-radius:12px;padding:10px 12px">
-      <span style="flex:1;font-weight:700;font-size:15px">⚠️ O PDF não sai por aqui</span>
-      <a class="b-ink" style="padding:10px 14px;border-radius:10px;font-weight:800;text-decoration:none;white-space:nowrap" href="${inApp?browserIntent(url):chromeIntent(url)}">${inApp?"Abrir no navegador":"Abrir no Chrome"}</a>
-    </div>`+h;
+    $("#homeBody").innerHTML=`<div class="hero" style="margin-top:40px;text-align:center;padding:28px 20px">
+      <img src="${document.querySelector(".lg99").src}" alt="" style="width:84px;height:84px;border-radius:50%">
+      <h2 style="margin:16px 0 8px;font-size:22px">Abra no navegador para continuar</h2>
+      <p style="color:#444;font-size:16px;margin:0 0 20px">Para prosseguir, o 99 HUB precisa ser aberto no navegador do celular. Por aqui não é possível gerar e enviar o PDF.</p>
+      <a class="big b-acc" style="text-decoration:none" href="${inApp?browserIntent(url):chromeIntent(url)}">${inApp?"ABRIR NO NAVEGADOR":"ABRIR NO CHROME"}</a>
+      <button class="big b-line" id="gateCopy" style="margin-top:12px;padding:12px;font-size:15px">Copiar link</button>
+      <p class="hint" style="margin-top:12px">Se o botão não abrir, toque em <b>Copiar link</b> e cole no navegador.</p>
+    </div>`;
+    $("#gateCopy").onclick=async()=>{toast(await copyText(location.href.split("#")[0])?"Link copiado":"Não deu para copiar");};
+    return;
   }
   h+=`<div class="foot">99 HUB · piloto · nada é salvo nesta tela</div>`;
   $("#homeBody").innerHTML=h;
