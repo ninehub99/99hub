@@ -147,6 +147,9 @@ body.f-sol #form header.top,body.f-sol #list header.top{background:var(--sol)}bo
 .toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.25s;z-index:200;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .empty{padding:14px;color:var(--muted);text-align:center;font-size:14px}
+#invite{position:fixed;left:12px;right:12px;bottom:16px;max-width:656px;margin:0 auto;background:#fff;border-radius:16px;box-shadow:0 8px 30px #0004;padding:14px 14px 10px;display:flex;gap:12px;align-items:flex-start;z-index:50;border:1px solid var(--line)}
+#invite img{width:46px;height:46px;border-radius:12px;background:#1d1d1d}
+.shr{display:inline-block;border:1.5px solid #555;border-radius:4px;padding:0 4px;font-size:12px}
 .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:26px}
 @media (min-width:700px){.ov{align-items:center}}
 </style>
@@ -300,6 +303,24 @@ function needChrome(){
   if(!/Android/i.test(navigator.userAgent)) return false;
   try{ return !(navigator.canShare && navigator.canShare({files:[new File(["x"],"t.pdf",{type:"application/pdf"})]})); }catch(e){ return true; }
 }
+/* Convite para instalar como app (ícone na tela de início). Só guarda no aparelho que o convite foi dispensado. */
+function showInvite(){
+  if(document.getElementById("invite")) return;
+  const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1), android=/Android/i.test(ua);
+  const standalone=window.navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
+  if(standalone||(!ios&&!android)) return;
+  try{ if(localStorage.getItem("hubInviteOff")) return; }catch(e){}
+  const iosInApp=ios&&!/Safari\//.test(ua);
+  const how=ios?(iosInApp?'Abra este link no <b>Safari</b>, toque em <b>Compartilhar</b> <span class="shr">⬆</span> e depois em <b>Adicionar à Tela de Início</b>.':'Toque em <b>Compartilhar</b> <span class="shr">⬆</span> e depois em <b>Adicionar à Tela de Início</b>.'):'Toque em <b>⋮</b> no canto de cima e depois em <b>Adicionar à tela inicial</b>.';
+  const d=document.createElement("div"); d.id="invite";
+  d.innerHTML=`<img src="${document.querySelector(".lg99").src}" alt="">
+    <div style="flex:1"><b style="font-size:16px">Instale o 99 HUB no celular</b>
+    <div style="font-size:14px;color:#333;margin-top:4px">Assim os próximos pedidos ficam mais fáceis: é só tocar no ícone.</div>
+    <div style="font-size:14px;color:#444;margin-top:6px">${how}</div>
+    <div style="margin-top:8px;text-align:right"><button id="invOff" style="font-weight:800;color:#555;padding:8px 10px">Agora não</button></div></div>`;
+  $("#home").appendChild(d);
+  $("#invOff").onclick=()=>{d.remove();try{localStorage.setItem("hubInviteOff","1");}catch(e){}};
+}
 function renderHome(){
   let h=`<div class="hero"><b>O que você vai fazer agora?</b><p>Escolha a operação. A ferramenta já tem a lista de mercadorias certa para cada uma.</p></div>`;
   FLOWS.forEach(sec=>{
@@ -325,6 +346,7 @@ function renderHome(){
     $("#gateCopy").onclick=async()=>{toast(await copyText(location.href.split("#")[0])?"Link copiado":"Não deu para copiar");};
     return;
   }
+  setTimeout(showInvite,0);
   h+=`<div class="foot">99 HUB · piloto · nada é salvo nesta tela</div>`;
   $("#homeBody").innerHTML=h;
 }
