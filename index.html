@@ -211,7 +211,7 @@ body.f-sol #form header.top,body.f-sol #list header.top{background:var(--sol)}bo
 <div class="toast" id="toast"></div>
 
 <script>
-window.onerror=function(m,src,l,c){var d=document.getElementById("homeBody");if(d){var p=document.createElement("div");p.style.cssText="background:#fde6e5;color:#900;padding:12px;margin:12px 0;border-radius:10px;font-size:14px";p.textContent="Erro: "+m+" (linha "+l+")";d.insertBefore(p,d.firstChild);}};
+window.onerror=function(m,src,l,c){if(!l||!src||String(m).indexOf("Script error")===0||src.split("#")[0]!==location.href.split("#")[0])return;var d=document.getElementById("homeBody");if(d){var p=document.createElement("div");p.style.cssText="background:#fde6e5;color:#900;padding:12px;margin:12px 0;border-radius:10px;font-size:14px";p.textContent="Erro: "+m+" (linha "+l+")";d.insertBefore(p,d.firstChild);}};
 </script>
 <script>
 "use strict";
