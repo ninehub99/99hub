@@ -292,6 +292,11 @@ function getItem(id){const m=id.match(/^g(\d+)i(\d+)$/);return S.groups[+m[1]].i
 const usePedido = () => S.flow.kind==="env" && !!S.pedido;
 
 /* ===================== TELA INICIAL ===================== */
+function needChrome(){
+  if(window.__forceChrome) return true;
+  if(!/Android/i.test(navigator.userAgent)) return false;
+  try{ return !(navigator.canShare && navigator.canShare({files:[new File(["x"],"t.pdf",{type:"application/pdf"})]})); }catch(e){ return true; }
+}
 function renderHome(){
   let h=`<div class="hero"><b>O que você vai fazer agora?</b><p>Escolha a operação. A ferramenta já tem a lista de mercadorias certa para cada uma.</p></div>`;
   FLOWS.forEach(sec=>{
@@ -303,6 +308,15 @@ function renderHome(){
     });
     h+=`</div>`;
   });
+  if(needChrome()){
+    const url=location.href.split("#")[0].replace(/^https?:\/\//,"");
+    h=`<div class="hero" style="margin-top:14px;border:3px solid var(--warn);background:var(--warn-soft)">
+      <b style="font-size:17px">⚠️ Neste modo o PDF não é enviado</b>
+      <p style="color:#333">Você abriu o 99 HUB pelo WhatsApp. Aqui dá para preencher, mas o PDF não sai. Abra pelo Chrome:</p>
+      <a class="big b-ink" style="margin-top:10px;text-decoration:none" href="intent://${esc(url)}#Intent;scheme=https;package=com.android.chrome;end">ABRIR NO CHROME</a>
+      <p class="hint" style="margin-top:10px">Para não precisar disso de novo: no Chrome, toque em <b>⋮</b> e depois em <b>Adicionar à tela inicial</b>. Use sempre esse ícone.</p>
+    </div>`+h;
+  }
   h+=`<div class="foot">99 HUB · piloto · nada é salvo nesta tela</div>`;
   $("#homeBody").innerHTML=h;
 }
