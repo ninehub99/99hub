@@ -292,6 +292,9 @@ function getItem(id){const m=id.match(/^g(\d+)i(\d+)$/);return S.groups[+m[1]].i
 const usePedido = () => S.flow.kind==="env" && !!S.pedido;
 
 /* ===================== TELA INICIAL ===================== */
+function isWebView(){ return window.__forceChrome || /; wv\)|WhatsApp/i.test(navigator.userAgent); }
+const browserIntent=u=>"intent://"+u+"#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end";
+const chromeIntent=u=>"intent://"+u+"#Intent;scheme=https;package=com.android.chrome;end";
 function needChrome(){
   if(window.__forceChrome) return true;
   if(!/Android/i.test(navigator.userAgent)) return false;
@@ -310,9 +313,10 @@ function renderHome(){
   });
   if(needChrome()){
     const url=location.href.split("#")[0].replace(/^https?:\/\//,"");
+    const inApp=isWebView();
     h=`<div style="margin-top:14px;display:flex;align-items:center;gap:10px;background:var(--warn-soft);border:2px solid var(--warn);border-radius:12px;padding:10px 12px">
       <span style="flex:1;font-weight:700;font-size:15px">⚠️ O PDF não sai por aqui</span>
-      <a class="b-ink" style="padding:10px 14px;border-radius:10px;font-weight:800;text-decoration:none;white-space:nowrap" href="intent://${esc(url)}#Intent;scheme=https;package=com.android.chrome;end">Abrir no Chrome</a>
+      <a class="b-ink" style="padding:10px 14px;border-radius:10px;font-weight:800;text-decoration:none;white-space:nowrap" href="${inApp?browserIntent(url):chromeIntent(url)}">${inApp?"Abrir no navegador":"Abrir no Chrome"}</a>
     </div>`+h;
   }
   h+=`<div class="foot">99 HUB · piloto · nada é salvo nesta tela</div>`;
@@ -951,9 +955,9 @@ $("#bPdf").onclick=()=>{
 };
 $("#ov").addEventListener("click",e=>{if(e.target.id==="ov")closeModal();});
 // Android sem envio de PDF (navegador interno do WhatsApp): tenta abrir no Chrome automaticamente, uma vez.
-try{ if(!window.__forceChrome && needChrome() && !sessionStorage.getItem("hubTriedChrome")){
+try{ if(!window.__forceChrome && needChrome() && isWebView() && !sessionStorage.getItem("hubTriedChrome")){
   sessionStorage.setItem("hubTriedChrome","1");
-  location.href="intent://"+location.href.split("#")[0].replace(/^https?:\/\//,"")+"#Intent;scheme=https;package=com.android.chrome;end";
+  location.href=browserIntent(location.href.split("#")[0].replace(/^https?:\/\//,""));
 } }catch(e){}
 window.addEventListener("pageshow",e=>{if(e.persisted){S=null;renderHome();show("home");}});
 let DL=null; try{ if(window.claude&&window.claude.use) window.claude.use("downloads").then(d=>{DL=d;}).catch(()=>{}); }catch(e){}
