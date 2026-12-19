@@ -794,6 +794,15 @@ $("#genBtn").onclick=()=>{
   }
   const high=[]; eachItem((it,id)=>{const q=sentQty(id);if(q && q>=(it.u==="kg"?HIGH.kg:HIGH.def))high.push(`${esc(it.n)}: <b>${fmtQ(q,it.u)} ${esc(it.u)}</b>`);});
   if(high.length)warn.push(`<b>Quantidades altas, confira:</b><ul>${high.map(h=>`<li>${h}</li>`).join("")}</ul>`);
+  if(f.kind==="cnt"){
+    const L=buildList();
+    let h=`<div class="sumrow" style="margin:4px 0 12px;padding:0;border:0"><div style="background:var(--ok-soft);color:var(--ok)"><b>${L.total}</b>com estoque</div><div style="background:var(--gray-soft);color:#444"><b>${L.zeros.length}</b>zerados</div><div style="background:${L.naoContado.length?"var(--warn-soft);color:var(--warn)":"var(--ok-soft);color:var(--ok)"}"><b>${L.naoContado.length}</b>setores não contados</div></div>`;
+    h+=L.naoContado.length?`<p><b>Setores que vão sair como NÃO CONTADO:</b></p><ul>${L.naoContado.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:`<p>✅ Todos os setores foram contados.</p>`;
+    if(high.length)h+=`<p><b>É isso mesmo? Estes números estão altos:</b></p><ul>${high.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+    h+=`<p class="hint">Data e horário entram automaticamente no PDF, no momento em que você confirmar.</p>`;
+    modal("Confira a contagem",h,[{label:"CONFIRMAR CONTAGEM",cls:"b-acc",fn:buildAndShow},{label:"Voltar e conferir"}]);
+    return;
+  }
   if(warn.length) modal("Antes de gerar, confira",warn.join(""),[{label:"VOLTAR E CONFERIR",cls:"b-acc"},{label:"Gerar mesmo assim",fn:buildAndShow}]);
   else buildAndShow();
 };
