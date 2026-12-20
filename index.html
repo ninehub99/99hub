@@ -837,6 +837,8 @@ function buildAndShow(){
   } else if(sig!==S.lastSig){ S.version++; }
   if(sig!==S.lastSig) S.when=now;
   S.lastSig=sig; S.list=L;
+  const sol=S.flow.kind==="sol";
+  $("#bCopy").innerHTML=sol?`📋 Só copiar a mensagem com o código<br><span style="font-size:12px;font-weight:600;opacity:.75">a mesma que vai junto do PDF</span>`:"📋 Só copiar a mensagem";
   renderDoc(); show("list");
 }
 
@@ -958,8 +960,9 @@ async function copyText(t){
   let ok=false;try{ok=document.execCommand("copy");}catch(e){} ta.remove(); return ok;
 }
 $("#bCopy").onclick=async()=>{
-  const msg=buildMessage();
-  if(await copyText(msg)) modal("Mensagem copiada ✓",`<p>Agora abra o grupo do WhatsApp, segure o dedo na caixa de mensagem e toque em <b>Colar</b>.</p>`,[{label:"OK",cls:"b-acc"}]);
+  /* Pedido: copia a mensagem curta com o código (a mesma da legenda), para o estoque carregar no 99 HUB. */
+  const sol=S.flow.kind==="sol", msg=sol?buildCaption():buildMessage();
+  if(await copyText(msg)) modal("Mensagem copiada ✓",`<p>Agora abra o grupo do WhatsApp, segure o dedo na caixa de mensagem e toque em <b>Colar</b>.</p>${sol?`<p>Ela vai com o <b>código do pedido</b>, que o estoque usa para carregar a lista. Mande o <b>PDF</b> também, para todos verem os itens.</p>`:""}`,[{label:"OK",cls:"b-acc"}]);
   else modal("Não consegui copiar",`<p>Segure o dedo no texto abaixo, selecione tudo e copie:</p><textarea style="width:100%;height:200px">${esc(msg)}</textarea>`);
 };
 function copySync(t){
