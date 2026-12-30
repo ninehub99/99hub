@@ -1,0 +1,267 @@
+/* 99 HUB, versão de teste. Uma tela para cada função: loja, preparação, estoque, compras e dono.
+   api.rpc(nome, dados) fala com a base. Erros: {rede:true} = sem conexão, {sessao:true} = precisa entrar de novo, senão {message}. */
+function HUB(root, api, opt = {}) {
+  const LOGO = opt.logo || 'icon-192.png', guarda = opt.guarda || localStorage, chaves = () => guarda.chaves ? guarda.chaves() : Object.keys(guarda);
+  const E = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const N = v => v == null ? '–' : (+v).toLocaleString('pt-BR', {maximumFractionDigits: 3});
+  const fz = {timeZone: 'America/Sao_Paulo'};
+  const dia = d => new Date(d).toLocaleDateString('sv', fz), hoje = () => dia(Date.now());
+  const quando = d => !d ? '' : (dia(d) == hoje() ? 'hoje, ' : new Date(d).toLocaleDateString('pt-BR', {...fz, day: '2-digit', month: '2-digit'}) + ', ') + new Date(d).toLocaleTimeString('pt-BR', {...fz, hour: '2-digit', minute: '2-digit'});
+  const prev = d => !d ? 'sem previsão' : d == hoje() ? 'chega hoje' : (d < hoje() ? 'atrasada, era ' : 'chega ') + d.slice(8) + '/' + d.slice(5, 7);
+  const uuid = () => crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+  const ST = {na_fila: ['Na fila', 'y'], separando: ['Separando', 'p'], a_caminho: ['A caminho', 'b'], recebido: ['Recebido', 'g'], cancelado: ['Cancelado', ''], nao_atendido: ['Sem estoque', 'r'], a_chegar: ['A chegar', 'b'], chegou: ['Chegou', 'g'], cancelada: ['Cancelada', '']};
+  const tag = s => `<span class="st ${ST[s][1]}">${ST[s][0]}</span>`;
+  const MARCA = {nine_nine: 'Nine Nine', vila_traduca: 'Vila Traduca'}, LISTA = {loja: 'Lista da loja', salao: 'Lista do salão', preparacao: 'Lista da Preparação', vila_traduca: 'Lista da Vila Traduca'};
+  const MOT = ['Sem estoque', 'Loja já tem bastante', 'Outro motivo'], MOTR = ['Não veio', 'Veio com defeito', 'Outro motivo'];
+  let cat, D, IT, eu, v = {t: 'home'}, busca = '', aberto = {}, dlg, aviso, taviso, net = true, box = [], ras = {}, det = {}, res, per = 0, ppl, pend = false, vistos, vivo = true, enviando;
+
+  // ---------- memória do celular, separada por pessoa
+  const K = k => 'hub.' + (eu ? eu.id : '') + '.' + k;
+  const le = (k, p) => { try { return JSON.parse(guarda.getItem(K(k))) ?? p } catch { return p } };
+  const poe = (k, x) => { try { guarda.setItem(K(k), JSON.stringify(x)) } catch { diz('A memória do celular está cheia. Não feche o app antes de enviar.', 1) } };
+  const salva = () => poe('ras', ras);
+  // Um registro por envio: duas abas abertas não apagam o trabalho uma da outra.
+  const leBox = () => { const p = K('box.'); return box = chaves().filter(k => k.startsWith(p)).map(k => { try { return JSON.parse(guarda.getItem(k)) } catch {} }).filter(Boolean).sort((a, b) => a.em - b.em || (a.o || 0) - (b.o || 0)) };
+  const tira = b => { guarda.removeItem(K('box.' + b.k)); leBox() };
+
+  const diz = (t, bad) => { aviso = [t, bad]; clearTimeout(taviso); taviso = setTimeout(() => { aviso = null; const t = root.querySelector('.toast'); t && t.remove() }, bad ? 6000 : 3000); desenha() };
+  const loc = i => (cat.locais.find(l => l.id == i) || {nome: i}).nome;
+  const it = i => IT[i] || [i, 'Item ' + i, '', ''];
+  const passo = i => it(i)[2] == 'kg' ? .5 : 1;
+  const ped = i => (D.pedidos || []).find(p => p.id == i), cmp = i => (D.compras || []).find(c => c.id == i);
+  const naFila = i => box.find(b => b.id == i && !b.erro);
+  const r3 = x => Math.round(x * 1000) / 1000;
+
+  // ---------- base
+  let catEm = 0;
+  function usaCat(c) { cat = c; eu = c.eu; IT = Object.fromEntries((c.itens || []).map(i => [i[0], i])) }
+  async function recat() { const q = api.quem(), c = await api.rpc('catalogo'); if (api.quem() != q) return false; if (!c.eu || !c.eu.papel) { saiu('Seu acesso ainda não foi liberado. Fale com o responsável.'); return false } catEm = Date.now(); guarda.setItem('hub.cat.' + q, JSON.stringify(c)); usaCat(c); return true }
+  function comeca() { ras = le('ras', {}); leBox(); D = le('D', {pedidos: [], compras: [], faltas: []}); det = {}; res = ppl = null; vistos = null; v = {t: eu.papel == 'dono' ? 'resumo' : 'home'}; desenha() }
+  async function entra() { // abre na hora com o que já está guardado desta mesma pessoa, e atualiza em seguida
+    const q = api.quem(); let c = null; try { c = JSON.parse(guarda.getItem('hub.cat.' + q)) } catch {}
+    if (c && c.eu && c.eu.id == q) { usaCat(c); comeca() } else { v = {t: 'abrindo'}; desenha() }
+    const antes = eu && eu.papel + eu.local;
+    try { if (!await recat()) return; if (eu.papel + eu.local != antes) comeca() } catch (e) { if (e.velha || api.quem() != q) return; if (e.sessao) return saiu(e.message); if (!eu) { v = {t: 'abrindo', msg: 'Sem internet. Tente de novo.'}; return desenha() } net = false; return desenha(true) }
+    await puxa(1); envia() }
+  function saiu(msg) { dlg = null; api.sair && api.sair(); if (eu) try { guarda.removeItem(K('D')) } catch {} eu = null; v = {t: 'login', msg}; desenha() }
+  let cheioEm = 0;
+  async function puxa(tudo) {
+    if (!eu || !vivo) return; const q = eu.id; if (Date.now() - cheioEm > 18e4) tudo = 1; // de tempos em tempos baixa tudo, para nada ficar escondido
+    try { const n = await api.rpc('painel', {p_ver: tudo ? null : D.ver ?? null}); if (!eu || eu.id != q) return; net = true; if (tudo) cheioEm = Date.now();
+      if (n.pedidos) { D = n; det = {}; poe('D', D); if (v.t == 'resumo') resumo();
+        if (eu.papel == 'estoque') { const f = D.pedidos.filter(p => p.st == 'na_fila').map(p => p.id); if (vistos && f.some(i => !vistos.includes(i))) { toca(); diz('Chegou pedido novo.') } vistos = f } }
+    } catch (e) { if (e.velha || !eu || eu.id != q) return; if (e.sessao) return saiu(e.message); net = !e.rede }
+    leBox(); desenha(true) }
+  // Fila de envio do celular: guarda antes de mandar, na ordem. O código criado aqui impede duplicar.
+  function manda(fn, dados, nome, id) { const k = uuid(), b = {k, fn, dados: /^(enviar|receber|receber_compra|avisar_acabando)$/.test(fn) ? {...dados, p_k: k} : dados, nome, id, quem: eu.nome, em: Date.now(), o: ++ordem}; poe('box.' + k, b); leBox(); return envia() }
+  let ordem = 0;
+  async function envia() {
+    if (enviando || !eu) return; enviando = true; const q = eu.id, troca = () => !eu || eu.id != q || api.quem() != q;
+    try { for (;;) { if (troca()) return; const b = leBox().find(b => !b.erro); if (!b) break;
+      try { await api.rpc(b.fn, b.dados); if (troca()) { guarda.removeItem('hub.' + q + '.box.' + b.k); return } net = true; tira(b) }
+      catch (e) { if (troca() || e.velha) return; if (e.rede) { net = false; break } if (e.sessao) return saiu(e.message); poe('box.' + b.k, {...b, erro: e.message}); leBox(); aviso = null } } } finally { enviando = false }
+    await puxa() }
+  async function agora(fn, dados, ok) { // ações que só valem com internet
+    const q = eu.id; try { await api.rpc(fn, dados); if (!eu || eu.id != q) return; net = true; await puxa(); ok && diz(ok); return true }
+    catch (e) { if (e.velha || !eu || eu.id != q) return; if (e.sessao) return saiu(e.message); if (e.rede) net = false; else await puxa(); diz(e.rede ? 'Sem internet. Tente de novo quando a conexão voltar.' : e.message, 1); return false } }
+  async function abre(id) { if (det[id]) return; const q = eu.id; try { const x = await api.rpc('abrir', {p_id: id}); if (!eu || eu.id != q) return; det[id] = x; desenha(true) } catch (e) { if (e.sessao && eu && eu.id == q) saiu(e.message) } }
+  async function resumo() { const d = new Date(); const de = dia(+d - per * 864e5); const q = eu.id, pp = per; try { const x = await api.rpc('resumo', {p_de: de, p_ate: hoje(), p_local: null}); if (!eu || eu.id != q || pp != per) return; res = x; desenha(true) } catch (e) { if (e.velha || !eu || eu.id != q) return; e.sessao ? saiu(e.message) : (net = !e.rede, desenha(true)) } }
+  async function pessoas() { const q = eu.id; try { const x = await api.rpc('pessoas'); if (!eu || eu.id != q) return; ppl = x; desenha(true) } catch (e) { if (e.velha || !eu || eu.id != q) return; diz(e.message || 'Sem internet.', 1) } }
+  function toca() { try { const c = new (window.AudioContext || webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g).connect(c.destination); o.frequency.value = 880; g.gain.setValueAtTime(.2, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .7); o.start(); o.stop(c.currentTime + .7) } catch {} }
+
+  // ---------- peças da tela
+  const nome = (i, s) => `<div class="m">${E(it(i)[1])}<span class="u">${E(it(i)[2])}</span>${s ? `<span class="s">${s}</span>` : ''}</div>`;
+  const step = (k, i, q) => `<div class="step"><button data-a="mais:${k}:${i}:-1" aria-label="Diminuir">−</button><input inputmode="decimal" data-q="${k}:${i}" value="${q ? N(q).replace(/\./g, '') : ''}" placeholder="0" aria-label="Quantidade de ${E(it(i)[1])}"><button data-a="mais:${k}:${i}:1" aria-label="Aumentar">+</button></div>`;
+  const bar = (t, b, a, off, x = '') => `<div class="bar">${t ? `<p>${t}</p>` : ''}${x ? '<div class="two">' + x : ''}<button class="big" data-a="${a}" ${off ? 'disabled' : ''}>${b}</button>${x ? '</div>' : ''}</div>`;
+  const vazio = t => `<div class="emp">${t}</div>`;
+  const nIt = n => n + (n == 1 ? ' item' : ' itens');
+  const cartao = (p, c = '') => `<button class="c ${c}" data-a="ver:${p.id}"><span class="h"><b>${eu.papel == 'loja' || eu.papel == 'preparacao' ? (p.tipo == 'pedido' ? 'Pedido ' : 'Envio ') + p.n : E(loc(p.local))}</b>${tag(p.st)}</span><span class="s">${eu.papel == 'loja' || eu.papel == 'preparacao' ? '' : (p.tipo == 'pedido' ? 'Pedido ' : 'Envio sem pedido ') + p.n + ', '}${nIt(p.qi)}, ${E(p.por)}, ${quando(p.em)}${p.marca != 'nine_nine' ? ', ' + MARCA[p.marca] : ''}${p.lista == 'salao' ? ', salão' : ''}</span>${p.st == 'separando' ? `<span class="s">Separando: ${E(p.sepn)}</span>` : ''}${p.obs ? `<div class="obs">${E(p.obs)}</div>` : ''}</button>`;
+  const cartaoC = c => `<button class="c" data-a="ver:${c.id}"><span class="h"><b>${E(c.forn)}</b>${tag(c.st)}</span><span class="s">Compra ${c.n}, ${nIt(c.it.length)}, para ${E(loc(c.dest))}${c.st == 'a_chegar' ? ', <b style="font-size:14px">' + prev(c.prev) + '</b>' : c.chegou ? ', ' + quando(c.chegou) : ''}</span></button>`;
+  function escolhe(k, ids, max) { // lista de itens com busca e grupos
+    const c = ras[k] || {}, b = busca.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), g = {};
+    ids.forEach(i => { if (b && !it(i)[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(b)) return; (g[it(i)[3]] ||= []).push(i) });
+    const gs = Object.keys(g);
+    return `<div class="fld"><input type="search" data-busca placeholder="Procurar item" aria-label="Procurar item" value="${E(busca)}"></div>` + (gs.map(n => { const m = g[n].filter(i => c[i]).length, op = b || aberto[k + n] || gs.length == 1;
+      return `<div class="g"><button class="gh" data-a="grupo:${E(k + n)}" aria-expanded="${!!op}">${E(n)}<i>${m ? m + ' de ' : ''}${g[n].length} ${op ? '▴' : '▾'}</i></button>${op ? g[n].map(i => `<div class="r ${c[i] ? 'f' : ''}">${nome(i)}${step(k, i, c[i])}</div>`).join('') : ''}</div>` }).join('') || vazio('Nenhum item com esse nome.')) }
+  const lista = l => (cat.listas || {})[l] || [];
+  const cheio = k => Object.entries(ras[k] || {}).filter(([i, q]) => !isNaN(i) && q > 0).map(([i, q]) => ({item: +i, qtd: q}));
+  const decide = (k, i, ref, t, L, M) => { const d = (ras[k] || {})[i], q = d && d.q, s = !d ? '' : q >= ref ? 'ok' : q > 0 ? 'par' : 'zero', p = passo(i);
+    return `<div class="r ${s}">${nome(i)}<div class="q">${t} <b>${N(ref)}</b></div><div class="dec">${[['ok', ref], ['par', r3(Math.max(ref - p, p < ref ? p : 0))], ['zero', 0]].map((o, j) => `<button data-a="dec:${k}:${i}:${o[1]}" class="${s == o[0] ? 'on' : ''}" aria-pressed="${s == o[0]}" ${j == 1 && ref <= p ? 'disabled' : ''}>${L[j]}</button>`).join('')}</div>${s && s != 'ok' || q > ref ? `<div class="x">${s == 'par' || q > ref ? step(k, i, q) : ''}${q < ref ? `<select data-m="${k}:${i}" aria-label="Motivo">${M.map(m => `<option ${m == (d.m || M[0]) ? 'selected' : ''}>${m}</option>`).join('')}</select>` : ''}</div>` : ''}<div class="prt">Separado: ______</div></div>` };
+  const extras = (k, base, t) => { const e = Object.keys(ras[k] || {}).filter(i => !isNaN(i) && !base.includes(+i)); return (e.length ? `<h2>${t}</h2><div class="g">${e.map(i => `<div class="r f">${nome(i)}${step(k, i, ras[k][i].q)}</div>`).join('')}</div>` : '') };
+  const saida = (k, base, M) => Object.entries(ras[k] || {}).filter(([i, d]) => !isNaN(i) && (base[i] !== undefined || d.q > 0)).map(([i, d]) => ({item: +i, qtd: d.q, ...(base[i] !== undefined && d.q < base[i] ? {motivo: d.m || M[0]} : {})}));
+  const hist = id => { const d = det[id]; return d && d.log ? `<h2>O que aconteceu</h2><ul class="log">${d.log.map(l => `<li><b>${E(l.quem)}</b> ${E(l.acao)}, ${quando(l.em)}${l.motivo ? `<span class="s">${E(l.motivo)}</span>` : ''}</li>`).join('')}</ul>` : '' };
+  const itens = (l, cab) => `<div class="tw"><table><thead><tr><th>Item</th>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${l.map(x => `<tr><td>${E(it(x[0])[1])} <span class="u">${E(it(x[0])[2])}</span>${x[4] || x[5] ? `<span class="s">${E([...new Set([x[4], x[5]].filter(Boolean))].join('. '))}</span>` : ''}</td>${cab.map((c, j) => `<td class="${j && x[j + 1] != null && x[j] != null && +x[j + 1] < +x[j] ? 'd' : ''}">${N(x[j + 1])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const quem = p => ({loja: 1, preparacao: 1})[p] ? 'loja' : p;
+
+  // ---------- telas
+  function tela() {
+    const L = quem(eu.papel), faltas = D.faltas || [];
+    const cab = (t, s, h, volta) => `<div class="top" style="--h:${h || 'var(--ink)'}">${volta ? '<button data-a="volta">‹ Voltar</button>' : `<img alt="" src="${LOGO}">`}<div class="t"><b>${E(t)}</b><span>${E(s)}</span></div>${volta ? '' : '<button data-a="sair">Sair</button>'}</div>`;
+    const onde = eu.papel == 'dono' ? eu.nome : (eu.local ? loc(eu.local) : 'Compras') + ', ' + eu.nome;
+    const presos = box.filter(b => b.erro), esp = box.length - presos.length;
+    const rede = (esp ? `<div class="net">${esp == 1 ? '1 envio guardado' : esp + ' envios guardados'} neste celular, aguardando internet.</div>` : !net ? '<div class="net">Sem internet. Você pode continuar, nada se perde.</div>' : '') + presos.map(b => `<div class="net bad">${E(b.nome)} não foi aceito: ${E(b.erro)} <div class="acs"><button data-a="refaz:${b.k}">Corrigir</button><button data-a="insiste:${b.k}">Tentar de novo</button><button data-a="descarta:${b.k}">Descartar</button></div></div>`).join('');
+    const nav = {estoque: [['home', 'Fila', D.pedidos.filter(p => p.st == 'na_fila').length], ['env', 'Enviados'], ['com', 'Compras', D.compras.filter(c => c.st == 'a_chegar' && c.prev && c.prev <= hoje()).length]], compras: [['home', 'Comprar', faltas.length], ['com', 'Compras feitas']], dono: [['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['com', 'Compras'], ['pessoas', 'Pessoas']]}[L];
+    const base = (corpo, b = '') => cab('99 HUB', onde) + rede + (nav ? `<div class="nav">${nav.map(n => `<button data-a="ir:${n[0]}" class="${v.t == n[0] ? 'on' : ''}">${n[1]}${n[2] ? `<span class="n">${n[2]}</span>` : ''}</button>`).join('')}</div>` : '') + `<div class="scr">${corpo}</div>` + b;
+    const sub = (t, s, h, corpo, b = '') => cab(t, s, h, 1) + rede + `<div class="scr">${corpo}</div>` + b;
+
+    if (v.t == 'ver') { const p = ped(v.id), c = cmp(v.id); if (p) return verPedido(p, sub, L); if (c) return verCompra(c, sub, L); v = {t: L == 'dono' ? 'resumo' : 'home'} }
+
+    if (v.t == 'novo') { // loja pede, ou estoque manda sem pedido
+      const av = L == 'estoque', usa = (cat.usa || []).filter(u => u[0] == (av ? ras.avLocal : eu.local)), u = usa[Math.min(ras.usa || 0, usa.length - 1)], k = av ? 'avulso' : 'ped' + (u ? u[1] + u[2] : ''), n = cheio(k).length;
+      return sub(av ? 'Envio sem pedido' : 'Novo pedido', av ? 'Do estoque para a loja' : onde, av ? 'var(--env)' : 'var(--sol)',
+        (av ? `<div class="fld"><label for="hl">Para onde vai</label><select id="hl" data-r="avLocal"><option value="">Escolha</option>${cat.locais.filter(l => l.tipo != 'estoque').map(l => `<option value="${l.id}" ${ras.avLocal == l.id ? 'selected' : ''}>${E(l.nome)}</option>`).join('')}</select></div>` : '') +
+        (usa.length > 1 ? `<div class="seg">${usa.map((x, i) => `<button data-a="usa:${i}" class="${x == u ? 'on' : ''}">${x[1] == 'nine_nine' ? LISTA[x[2]] : MARCA[x[1]]}</button>`).join('')}</div>` : '') +
+        (u ? escolhe(k, lista(u[2])) + `<div class="fld"><label for="ho">Recado para ${av ? 'a loja' : 'o estoque'} (opcional)</label><textarea id="ho" rows="2" maxlength="500" data-r="obs">${E(ras.obs || '')}</textarea></div>` : ''),
+        bar(n ? nIt(n) + '. A lista fica guardada se você sair.' : 'Escolha os itens e as quantidades.', av ? 'Enviar para a loja' : 'Enviar ao estoque', `${av ? 'avulso' : 'pedir'}:${k}:${u ? u[1] + ':' + u[2] : ''}`, !n || !u)) }
+
+    if (v.t == 'comprar') { const k = 'compra', n = cheio(k).length;
+      return sub('Nova compra', 'Compras', 'var(--com)', `<div class="fld"><label for="hf">Fornecedor</label><input id="hf" data-r="forn" list="hfl" maxlength="80" autocomplete="off" value="${E(ras.forn || '')}"><datalist id="hfl">${[...new Set(D.compras.map(c => c.forn))].map(f => `<option value="${E(f)}">`).join('')}</datalist></div>
+        <div class="fld"><label for="hd">Onde vai chegar</label><select id="hd" data-r="dest">${cat.locais.slice().sort((a, b) => (b.tipo == 'estoque') - (a.tipo == 'estoque')).map(l => `<option value="${l.id}" ${ras.dest == l.id ? 'selected' : ''}>${E(l.nome)}</option>`).join('')}</select></div>
+        <div class="fld"><label for="hp">Previsão de chegada</label><input id="hp" type="date" data-r="prev" value="${E(ras.prev || '')}"></div>
+        ${n ? `<h2>Itens desta compra</h2><div class="g">${cheio(k).map(x => { const f = faltas.find(f => f.item == x.item); return `<div class="r f">${nome(x.item, f ? `${f.faltou ? 'Faltou ' + N(f.faltou) : ''}${f.acabando ? (f.faltou ? '. ' : '') + 'Está acabando' : ''}` : '')}${step(k, x.item, x.qtd)}</div>` }).join('')}</div>` : ''}<h2>Incluir outro item</h2>${escolhe(k, Object.keys(IT).map(Number))}`,
+        bar('Sem preço aqui. O valor vem da nota, na área financeira.', `Registrar compra de ${nIt(n)}`, 'comprar', !n || (ras.forn || '').trim().length < 2)) }
+
+    if (v.t == 'extra' || v.t == 'acaba') { const k = v.t == 'acaba' ? 'acaba' : v.k;
+      if (v.t == 'acaba') return sub('Está acabando', 'Avisar Compras', 'var(--env)', '<p>Escolha o item e quanto você sugere comprar.</p>' + escolhe(k, Object.keys(IT).map(Number)), bar('', 'Avisar Compras', 'avisar', !cheio(k).length));
+      return sub('Incluir item', 'Não estava na lista', v.k[0] == 'r' ? 'var(--com)' : 'var(--env)', escolhe('ex', Object.keys(IT).map(Number).filter(i => !(ras[k] || {})[i])), bar('', 'Incluir', 'incluir:' + k, !cheio('ex').length)) }
+
+    if (L == 'loja') { const P = D.pedidos, ch = P.filter(p => p.st == 'a_caminho' && !naFila(p.id)), an = P.filter(p => ['na_fila', 'separando'].includes(p.st)), ou = P.filter(p => ['recebido', 'cancelado', 'nao_atendido'].includes(p.st)), cs = D.compras.filter(c => c.st == 'a_chegar' && !naFila(c.id));
+      return base(box.filter(b => !b.erro).map(b => `<div class="c new"><span class="h"><b>${E(b.nome)}</b><span class="st y">Aguardando internet</span></span><span class="s">Guardado neste celular, ${quando(b.em)}</span></div>`).join('') +
+        (ch.length ? '<h2>Chegando: confira ao receber</h2>' + ch.map(p => cartao(p, 'new')).join('') : '') + (cs.length ? '<h2>Fornecedor entrega direto aqui</h2>' + cs.map(cartaoC).join('') : '') +
+        (an.length ? '<h2>No estoque</h2>' + an.map(p => cartao(p)).join('') : '') + (ou.length ? '<h2>Últimos 7 dias</h2>' + ou.map(p => cartao(p)).join('') : '') || vazio('Nenhum pedido nos últimos dias.'), bar('', 'Fazer pedido', 'ir:novo')) }
+
+    if (L == 'estoque') {
+      if (v.t == 'env') return base('<button class="sec" data-a="ir:novo" style="margin:0 0 12px">Mandar algo sem pedido</button>' + (D.pedidos.filter(p => !['na_fila', 'separando'].includes(p.st)).map(p => cartao(p)).join('') || vazio('Nada enviado nos últimos dias.')));
+      if (v.t == 'com') return base('<button class="sec" data-a="ir:acaba" style="margin:0 0 12px">Avisar que está acabando</button>' + comprasFeitas() + (faltas.length ? '<h2>Compras já sabe que falta</h2>' + faltasLista(0) : ''));
+      const f = D.pedidos.filter(p => p.st == 'na_fila').reverse(), s = D.pedidos.filter(p => p.st == 'separando' && !naFila(p.id));
+      return base((s.length ? '<h2>Em separação</h2>' + s.map(p => cartao(p)).join('') : '') + `<h2>Esperando${f.length ? ', o mais antigo primeiro' : ''}</h2>` + (f.map(p => cartao(p, 'new')).join('') || vazio('Nenhum pedido na fila.'))) }
+
+    if (L == 'compras') { if (v.t == 'com') return base(comprasFeitas(1), bar('', 'Nova compra', 'ir:comprar'));
+      const n = cheio('compra').length;
+      return base(faltas.length ? '<p>O que o estoque não conseguiu mandar, ou avisou que está acabando. Toque para colocar na compra.</p>' + faltasLista(1) : vazio('Nada para comprar agora.'), bar(n ? nIt(n) + ' na compra.' : '', n ? 'Continuar a compra' : 'Nova compra', 'ir:comprar')) }
+
+    // dono
+    if (v.t == 'pedidos') return base(D.pedidos.map(p => cartao(p)).join('') || vazio('Nenhum pedido nos últimos dias.'));
+    if (v.t == 'com') return base((faltas.length ? '<h2>Falta comprar</h2>' + faltasLista(0) : '') + comprasFeitas(1));
+    if (v.t == 'pessoas') return base(`<p>O login e a senha nascem no painel do Supabase. Aqui você diz a função e a loja, e bloqueia quem sai.</p>` + (ppl ? ppl.map((p, i) => `<button class="c" data-a="pessoa:${i}" ${p.eu ? 'disabled style="opacity:1"' : ''}><span class="h"><b>${E(p.nome || p.email)}</b><span class="st ${!p.papel ? 'y' : p.ativo ? 'g' : 'r'}">${!p.papel ? 'Sem função' : p.ativo ? 'Ativo' : 'Bloqueado'}</span></span><span class="s">${E([PAP[p.papel], p.local && loc(p.local), p.nome && p.email].filter(Boolean).join(', '))}</span></button>`).join('') : vazio('Carregando.')));
+    const R = res || {pedidos: {}, itens: []}, ab = D.pedidos.filter(p => ['na_fila', 'separando'].includes(p.st)).length, ac = D.pedidos.filter(p => p.st == 'a_caminho').length, pl = {};
+    R.itens.forEach(i => (pl[i.local] ||= []).push(i)); const f = v.local && pl[v.local] ? v.local : null;
+    return base(`<div class="k"><div><b>${ab}</b><span>esperando no estoque</span></div><div><b>${ac}</b><span>a caminho das lojas</span></div><div><b>${faltas.length}</b><span>itens para comprar</span></div><div><b>${D.compras.filter(c => c.st == 'a_chegar').length}</b><span>compras a chegar</span></div></div>
+      <h2>O que foi enviado</h2><div class="seg">${[[0, 'Hoje'], [6, '7 dias'], [29, '30 dias']].map(p => `<button data-a="per:${p[0]}" class="${per == p[0] ? 'on' : ''}">${p[1]}</button>`).join('')}</div>` +
+      (R.itens.length ? `<div class="seg"><button data-a="floc:" class="${f ? '' : 'on'}">Todas</button>${Object.keys(pl).map(l => `<button data-a="floc:${E(l)}" class="${f == l ? 'on' : ''}">${E(l)}</button>`).join('')}</div><div class="tw"><table><thead><tr><th>Item</th><th>Pediu</th><th>Foi</th><th>Chegou</th><th>A confirmar</th></tr></thead><tbody>${(f ? pl[f] : R.itens).map(i => `<tr><td>${f ? '' : `<b>${E(i.local)}</b>${i.marca != 'nine_nine' ? ' ' + MARCA[i.marca] : ''}<br>`}${E(i.item)} <span class="u">${E(i.medida)}</span></td><td>${N(i.pedida)}</td><td class="${+i.enviada < +i.pedida ? 'd' : ''}">${N(i.enviada)}</td><td class="${i.recebida != null && +i.recebida < i.enviada - i.a_confirmar ? 'd' : ''}">${N(i.recebida)}</td><td>${+i.a_confirmar ? N(i.a_confirmar) : ''}</td></tr>`).join('')}</tbody></table></div><button class="sec" data-a="csv">Baixar em planilha</button>` : vazio('Nenhum envio neste período.'))) }
+
+  const PAP = {dono: 'Dono', loja: 'Loja', estoque: 'Estoque', preparacao: 'Preparação', compras: 'Compras'};
+  const faltasLista = b => `<div class="g">${D.faltas.slice().sort((a, b) => (b.faltou || 0) - (a.faltou || 0)).map(f => { const q = (ras.compra || {})[f.item]; return `<div class="r ${b && q ? 'f' : ''}">${nome(f.item, [f.faltou ? `Faltou ${N(f.faltou)} para ${(f.lojas || []).map(loc).map(E).join(', ')}` : '', f.acabando ? 'Está acabando' + (f.sugerida ? `, estoque sugere ${N(f.sugerida)}` : '') : '', f.nota ? E(f.nota) : ''].filter(Boolean).join('. '))}${b ? (q ? step('compra', f.item, q) : `<button class="sec" style="width:auto;margin:0" data-a="mais:compra:${f.item}:${Math.max(+f.faltou || 0, +f.sugerida || 0) || 1}:1">Comprar</button>`) + (q ? '' : `<button class="lk" data-a="dispensa:${f.item}">Não comprar</button>`) : ''}</div>` }).join('')}</div>`;
+  const comprasFeitas = t => { const a = D.compras.filter(c => c.st == 'a_chegar').sort((a, b) => (a.prev || '9') < (b.prev || '9') ? -1 : 1), o = D.compras.filter(c => c.st != 'a_chegar'); return (a.length ? '<h2>A chegar</h2>' + a.map(cartaoC).join('') : t ? vazio('Nenhuma compra a chegar.') : '') + (o.length ? '<h2>Últimos 30 dias</h2>' + o.map(cartaoC).join('') : '') };
+
+  function verPedido(p, sub, L) {
+    const id = p.id, meu = p.sep == eu.id, linhas = p.it || (det[id] || {}).it, tit = (p.tipo == 'pedido' ? 'Pedido ' : 'Envio ') + p.n, onde = L == 'loja' ? ST[p.st][0] : loc(p.local); abre(id);
+    if (!linhas) return sub(tit, onde, '', vazio(net ? 'Carregando.' : 'Sem internet. Este pedido abre quando a conexão voltar.'));
+    const fila = naFila(id), obs = p.obs ? `<div class="obs" style="margin-bottom:10px">${E(p.obs)}</div>` : '';
+    if (fila) return sub(tit, onde, '', `<div class="c new"><span class="h"><b>${E(fila.nome)}</b><span class="st y">Aguardando internet</span></span><span class="s">Está guardado neste celular e sobe sozinho.</span></div>`);
+    if (L == 'estoque' && (p.st == 'separando' && meu || v.corrige && ['a_caminho', 'nao_atendido'].includes(p.st))) {
+      const k = 's' + id, ref = Object.fromEntries(linhas.filter(x => x[1] != null).map(x => [x[0], +x[1]])), ids = Object.keys(ref).map(Number), d = ras[k] || {}, n = ids.filter(i => !d[i]).length, algo = Object.entries(d).some(([i, x]) => x.q > 0);
+      return sub(tit, loc(p.local), 'var(--env)', obs + (ids.length && n ? '<button class="sec" style="margin:0 0 10px" data-a="tudo:' + k + '">Tem tudo: marcar o que falta marcar</button>' : '') + `<div class="g">${ids.map(i => decide(k, i, ref[i], 'Pediu', ['Tudo', 'Menos', 'Sem estoque'], MOT)).join('')}</div>` + extras(k, ids, 'Vai junto, sem ter sido pedido') + `<button class="sec" data-a="extra:${k}">Incluir item que não foi pedido</button><button class="sec" data-a="imprime">Imprimir lista</button>` + (p.st == 'separando' ? `<button class="sec" data-a="devolve:${id}">Devolver para a fila</button>` : ''),
+        bar(n ? (n == 1 ? 'Falta marcar 1 item.' : `Faltam marcar ${n} itens.`) : algo ? 'Tudo marcado.' : 'A loja será avisada de que não há estoque.', p.st != 'separando' ? 'Salvar correção' : algo || n ? 'Enviar para a loja' : 'Avisar que não tem', 'enviar:' + id, n)) }
+    if (L == 'loja' && (p.st == 'a_caminho' || v.corrige && p.st == 'recebido')) {
+      const k = 'r' + id, ref = Object.fromEntries(linhas.filter(x => +x[2] > 0).map(x => [x[0], +x[2]])), ids = Object.keys(ref).map(Number), d = ras[k] || {}, n = ids.filter(i => !d[i]).length, z = linhas.filter(x => x[1] != null && !(+x[2] > 0));
+      return sub(tit, 'Confira o que chegou', 'var(--com)', obs + (n ? '<button class="sec" style="margin:0 0 10px" data-a="tudo:' + k + '">Chegou tudo certo</button>' : '') + `<div class="g">${ids.map(i => decide(k, i, ref[i], 'Enviado', ['Chegou', 'Veio menos', 'Não veio'], MOTR)).join('')}</div>` + extras(k, ids, 'Chegou sem estar no envio') + `<button class="sec" data-a="extra:${k}">Chegou algo que não está aqui</button>` + (z.length ? `<h2>O estoque não mandou</h2>${itens(z, ['Pediu'])}` : ''),
+        bar(n ? (n == 1 ? 'Falta conferir 1 item.' : `Faltam conferir ${n} itens.`) : 'Tudo conferido.', p.st == 'recebido' ? 'Salvar correção' : 'Confirmar recebimento', 'receber:' + id, n)) }
+    const pode = L == 'estoque' ? ['na_fila', 'separando', 'a_caminho'].includes(p.st) : L == 'loja' && p.st == 'na_fila';
+    const corr = L == 'estoque' && ['a_caminho', 'nao_atendido'].includes(p.st) && p.tipo == 'pedido' || L == 'loja' && p.st == 'recebido';
+    return sub(tit, onde, '', `<div class="c"><span class="h"><b>${E(loc(p.local))}</b>${tag(p.st)}</span><span class="s">${E(p.por)}, ${quando(p.em)}</span>${p.st == 'separando' ? `<span class="s">Separando: ${E(p.sepn)}</span>` : ''}</div>` + obs + itens(linhas, ['Pediu', 'Foi', 'Chegou']) + hist(id) + (corr ? `<button class="sec" data-a="corrige:${id}">${L == 'loja' ? 'Corrigir o recebimento' : 'Corrigir o envio'}</button>` : '') + (L == 'estoque' && p.st == 'separando' && !meu ? `<button class="sec" data-a="devolve:${id}">Devolver para a fila</button>` : '') + (pode ? `<button class="sec r" data-a="cancela:${id}">Cancelar ${p.tipo == 'pedido' ? 'este pedido' : 'este envio'}</button>` : ''),
+      L == 'estoque' && p.st == 'na_fila' ? bar('Ao começar, ninguém mais pega este pedido.', 'Começar a separar', 'separa:' + id) : '') }
+
+  function verCompra(c, sub, L) {
+    const id = c.id, tit = 'Compra ' + c.n; abre(id); const fila = naFila(id), recebe = L == 'estoque' ? (cat.locais.find(l => l.id == c.dest) || {}).tipo == 'estoque' : L == 'loja' && c.dest == eu.local;
+    if (fila) return sub(tit, c.forn, '', `<div class="c new"><span class="h"><b>${E(fila.nome)}</b><span class="st y">Aguardando internet</span></span></div>`);
+    if (recebe && (c.st == 'a_chegar' || v.corrige)) { const k = 'c' + id, ref = Object.fromEntries(c.it.filter(x => x[1] != null).map(x => [x[0], +x[1]])), ids = Object.keys(ref).map(Number), d = ras[k] || {}, n = ids.filter(i => !d[i]).length;
+      return sub(tit, c.forn, 'var(--com)', (c.obs ? `<div class="obs" style="margin-bottom:10px">${E(c.obs)}</div>` : '') + `<div class="fld"><label for="hn">Número da nota</label><input id="hn" inputmode="numeric" maxlength="60" data-r="nota${id}" value="${E(ras['nota' + id] ?? c.nota ?? '')}"></div>` + (n ? '<button class="sec" style="margin:0 0 10px" data-a="tudo:' + k + '">Chegou tudo certo</button>' : '') + `<div class="g">${ids.map(i => decide(k, i, ref[i], 'Comprado', ['Chegou', 'Veio menos', 'Não veio'], MOTR)).join('')}</div>` + extras(k, ids, 'Chegou sem estar na compra') + `<button class="sec" data-a="extra:${k}">Chegou algo que não está aqui</button>`,
+        bar(n ? (n == 1 ? 'Falta conferir 1 item.' : `Faltam conferir ${n} itens.`) : 'Tudo conferido.', 'Confirmar chegada', 'chegou:' + id, n)) }
+    return sub(tit, c.forn, '', `<div class="c"><span class="h"><b>${E(c.forn)}</b>${tag(c.st)}</span><span class="s">Para ${E(loc(c.dest))}, ${c.st == 'a_chegar' ? prev(c.prev) : quando(c.chegou || c.em)}${c.nota ? ', nota ' + E(c.nota) : ''}</span></div>` + itens(c.it.map(x => [x[0], x[1], x[2]]), ['Comprado', 'Chegou']) + hist(id) + (recebe && c.st == 'chegou' ? `<button class="sec" data-a="corrige:${id}">Corrigir a chegada</button>` : '') + (L == 'compras' && c.st == 'a_chegar' ? `<button class="sec r" data-a="cancela:${id}">Cancelar esta compra</button>` : '')) }
+
+  function login() { const g = [...new Set(chaves().filter(k => /^hub\..+\.box\./.test(k)).map(k => { try { return JSON.parse(guarda.getItem(k)).quem } catch {} }).filter(Boolean))]; return `<div class="scr"><form class="login" data-f="login"><img alt="" src="${LOGO}"><h1>99 HUB</h1>${v.msg ? `<div class="obs" style="margin-bottom:12px">${E(v.msg)}</div>` : ''}${g.length ? `<div class="obs" style="margin-bottom:12px">Há envio guardado neste celular de: ${E(g.join(', '))}. Só sobe quando essa pessoa entrar de novo.</div>` : ''}<div class="fld"><label for="lu">Usuário</label><input id="lu" name="u" autocomplete="username" autocapitalize="none" autocorrect="off" required></div><div class="fld"><label for="ls">Senha</label><input id="ls" name="s" type="password" autocomplete="current-password" required></div><button class="big">Entrar</button></form></div>` }
+  function dialogo() { if (!dlg) return ''; const g = dlg;
+    if (g.t == 'descarta') return `<div class="dlg"><form><h2>Descartar ${E(g.nome)}?</h2><p>O que foi preenchido será apagado deste celular e não chega à base.</p><button type="button" class="big" data-a="jogafora:${g.k}">Descartar</button><button type="button" class="sec" data-a="fecha">Voltar</button></form></div>`;
+    if (g.t == 'dispensa') g.tit = 'Não comprar ' + it(g.i)[1];
+    if (g.t == 'cancela' || g.t == 'dispensa') return `<div class="dlg"><form data-f="cancela"><h2>${E(g.tit)}</h2><div class="fld"><label for="dm">Motivo</label><input id="dm" name="m" maxlength="200" required></div><button class="big">Confirmar</button><button type="button" class="sec" data-a="fecha">Voltar</button></form></div>`;
+    const p = g.p; return `<div class="dlg"><form data-f="pessoa"><h2>${E(p.email)}</h2><div class="fld"><label for="pn">Nome</label><input id="pn" name="n" required maxlength="60" value="${E(p.nome || '')}"></div><div class="fld"><label for="pp">Função</label><select id="pp" name="p">${Object.entries(PAP).map(([k, n]) => `<option value="${k}" ${k == (p.papel || 'loja') ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div class="fld"><label for="pl">Local (loja ou Preparação)</label><select id="pl" name="l"><option value="">Nenhum</option>${cat.locais.map(l => `<option value="${l.id}" ${l.id == p.local ? 'selected' : ''}>${E(l.nome)}</option>`).join('')}</select></div><div class="fld"><label for="pa">Acesso</label><select id="pa" name="a"><option value="1">Ativo</option><option value="" ${p.papel && !p.ativo ? 'selected' : ''}>Bloqueado</option></select></div><button class="big">Salvar</button><button type="button" class="sec" data-a="fecha">Voltar</button></form></div>` }
+
+  // Redesenha sem perder rolagem nem o que está sendo digitado.
+  let dedo = false; // enquanto o dedo está no botão a tela não troca, para o toque não se perder
+  function desenha(leve, forca) {
+    if (!vivo) return; const f = root.contains(document.activeElement) && document.activeElement;
+    if (leve && f && /INPUT|TEXTAREA|SELECT/.test(f.tagName)) { pend = true; return } pend = false;
+    if (leve && dlg) return;
+    if (dedo && !forca) { pend = true; return }
+    const sc = root.querySelector('.scr'), y = sc && root.dataset.v == JSON.stringify(v) ? sc.scrollTop : 0, id = f && (f.id || f.dataset.q || f.dataset.busca !== undefined && 'busca'), ss = f && f.tagName == 'INPUT' && f.type != 'date' ? f.selectionStart : null;
+    const fo = root.querySelector('form'), fv = fo && [fo.dataset.f, [...fo.elements].map(e => e.value)];
+    root.classList.add('hub'); root.classList.toggle('wide', !!eu && eu.papel == 'dono');
+    root.innerHTML = (eu ? tela() : v.t == 'abrindo' ? `<div class="scr"><div class="login" style="text-align:center"><img alt="" src="${LOGO}"><h1>99 HUB</h1><p>${E(v.msg || 'Abrindo.')}</p>${v.msg ? '<button class="big" data-a="denovo">Tentar de novo</button><button class="sec" data-a="sair">Sair</button>' : ''}</div></div>` : login()) + dialogo() + (aviso ? `<div class="toast ${aviso[1] ? 'bad' : ''}" role="status">${E(aviso[0])}</div>` : '');
+    const f2 = root.querySelector('form'); if (fv && f2 && f2.dataset.f == fv[0]) [...f2.elements].forEach((e, i) => { if (e.name) e.value = fv[1][i] });
+    root.dataset.v = JSON.stringify(v); const s2 = root.querySelector('.scr'); if (s2) s2.scrollTop = y;
+    if (id) { const n = id == 'busca' ? root.querySelector('[data-busca]') : root.querySelector('#' + CSS.escape(id)) || root.querySelector(`[data-q="${CSS.escape(id)}"]`); if (n) { n.focus({preventScroll: true}); if (ss != null) try { n.setSelectionRange(ss, ss) } catch {} } } 
+    if (eu && eu.papel == 'estoque' && !opt.demo) { const q = D.pedidos.filter(p => p.st == 'na_fila').length; document.title = (q ? `(${q}) ` : '') + '99 HUB' } }
+
+  const muda = (k, i, q) => { q = Math.max(0, Math.min(99999, r3(it(i)[2] == 'kg' ? q : Math.round(q)))); const o = ras[k] ||= {}; if (/^[src][0-9a-f]{8}-/.test(k)) { const m = o[i] && o[i].m; o[i] = {q, m} ; if (!q && !refDe(k, i)) delete o[i] } else q ? o[i] = q : delete o[i]; salva() };
+  const refDe = (k, i) => { const id = k.slice(1), l = (k[0] == 'c' ? cmp(id).it : ped(id).it || (det[id] || {}).it || []).find(x => x[0] == i); return l && +(k[0] == 'r' ? l[2] : l[1]) || 0 };
+  const limpa = k => { delete ras[k]; salva() };
+  const A = {
+    ir: t => { if (t == 'acaba' || t == 'novo') busca = ''; if (t == 'comprar') { busca = ''; ras.dest ||= (cat.locais.find(l => l.tipo == 'estoque') || {}).id } v = {t, de: v.t}; if (t == 'resumo') resumo(); if (t == 'pessoas') pessoas() },
+    volta: () => { busca = ''; v = v.volta || (v.t == 'ver' && v.corrige ? {t: 'ver', id: v.id, volta: v.v2} : {t: ({comprar: 'home', acaba: 'com'})[v.t] || (v.t == 'novo' && eu.papel == 'estoque' ? 'env' : v.de) || (eu.papel == 'dono' ? 'resumo' : 'home')}) },
+    ver: id => { v = {t: 'ver', id, volta: v.t == 'ver' ? undefined : {...v}} },
+    sair: () => { if (box.length && !confirma('Há envios guardados que ainda não subiram. Eles continuam neste celular. Sair mesmo assim?')) return; saiu() },
+    grupo: (...n) => { n = n.join(':'); aberto[n] = !aberto[n] }, usa: i => { ras.usa = +i; salva() },
+    mais: (k, i, s, abs) => { const o = (ras[k] || {})[i], a = o && o.q !== undefined ? o.q : o || 0; muda(k, i, abs ? +s : a + s * passo(i)) },
+    dec: (k, i, q) => { (ras[k] ||= {})[i] = {q: +q}; salva() },
+    tudo: k => { const id = k.slice(1), l = k[0] == 'c' ? cmp(id).it.filter(x => x[1] != null).map(x => [x[0], +x[1]]) : (ped(id).it || det[id].it).filter(x => k[0] == 's' ? x[1] != null : +x[2] > 0).map(x => [x[0], +(k[0] == 's' ? x[1] : x[2])]); l.forEach(([i, q]) => { (ras[k] ||= {})[i] ||= {q} }); salva() },
+    extra: k => { busca = ''; ras.ex = {}; v = {t: 'extra', k, volta: v} },
+    incluir: k => { cheio('ex').forEach(x => (ras[k] ||= {})[x.item] = {q: x.qtd}); delete ras.ex; salva(); busca = ''; v = v.volta },
+    corrige: id => { const c = cmp(id), k = (c ? 'c' : eu.papel == 'estoque' ? 's' : 'r') + id, l = c ? c.it : ped(id).it || det[id].it; ras[k] = {}; l.forEach(x => { const q = c ? x[2] : k[0] == 's' ? x[2] : x[3]; if (q != null) ras[k][x[0]] = {q: +q, m: (k[0] == 's' ? x[4] : x[5]) || undefined} }); salva(); v = {...v, corrige: 1, v2: v.volta, volta: undefined} },
+    pedir: (k, m, l) => { const id = uuid(), itens = cheio(k), n = itens.length; const d = {p_id: id, p_marca: m, p_lista: l, p_itens: itens, p_obs: (ras.obs || '').trim() || null}; delete ras[k]; delete ras.obs; v = {t: 'home'}; salva(); diz('Pedido guardado. Enviando ao estoque.'); manda('fazer_pedido', d, 'Pedido de ' + nIt(n), id).then(() => { if (!box.some(b => b.id == id)) diz('Pedido na fila do estoque.') }) },
+    avulso: (k, m, l) => { const id = uuid(), itens = cheio(k), lo = ras.avLocal; manda('envio_avulso', {p_id: id, p_local: lo, p_marca: m, p_lista: l, p_itens: itens, p_obs: (ras.obs || '').trim() || null}, 'Envio para ' + loc(lo), id); delete ras[k]; delete ras.obs; delete ras.avLocal; salva(); v = {t: 'env'}; diz('Envio registrado.') },
+    separa: async id => { if (await agora('separar', {p_id: id})) desenha() },
+    devolve: async id => { if (await agora('devolver_fila', {p_id: id}, 'Voltou para a fila.')) { limpa('s' + id); v = {t: 'home'}; desenha() } },
+    enviar: id => { const p = ped(id), l = p.it || det[id].it, k = 's' + id; manda('enviar', {p_id: id, p_viu: p.st, p_itens: saida(k, Object.fromEntries(l.filter(x => x[1] != null).map(x => [x[0], +x[1]])), MOT)}, 'Envio do pedido ' + p.n, id); limpa(k); v = v.corrige ? {t: 'ver', id, volta: {t: 'env'}} : {t: 'home'}; diz('Envio registrado.') },
+    receber: id => { const p = ped(id), l = p.it || det[id].it, k = 'r' + id; manda('receber', {p_id: id, p_viu: p.st, p_itens: saida(k, Object.fromEntries(l.filter(x => +x[2] > 0).map(x => [x[0], +x[2]])), MOTR)}, 'Recebimento ' + p.n, id); limpa(k); v = {t: 'home'}; diz('Recebimento confirmado.') },
+    chegou: id => { const c = cmp(id), k = 'c' + id; manda('receber_compra', {p_id: id, p_viu: c.st, p_nota: ras['nota' + id] ?? c.nota ?? '', p_itens: saida(k, Object.fromEntries(c.it.filter(x => x[1] != null).map(x => [x[0], +x[1]])), MOTR)}, 'Chegada da compra ' + c.n, id); limpa(k); limpa('nota' + id); v = {t: eu.papel == 'estoque' ? 'com' : 'home'}; diz('Chegada registrada.') },
+    comprar: () => { const id = uuid(); manda('registrar_compra', {p_id: id, p_fornecedor: ras.forn.trim(), p_destino: ras.dest, p_itens: cheio('compra'), p_previsao: ras.prev || null, p_obs: null}, 'Compra de ' + ras.forn, id); ['compra', 'forn', 'prev', 'dest'].forEach(limpa); v = {t: 'com'}; diz('Compra registrada.') },
+    avisar: () => { cheio('acaba').forEach(x => manda('avisar_acabando', {p_item: x.item, p_qtd: x.qtd, p_nota: null}, 'Aviso de ' + it(x.item)[1])); limpa('acaba'); v = {t: 'com'}; diz('Compras foi avisado.') },
+    cancela: id => { dlg = {t: 'cancela', id, tit: 'Cancelar ' + (cmp(id) ? 'a compra ' + cmp(id).n : 'o ' + (ped(id).tipo == 'pedido' ? 'pedido ' : 'envio ') + ped(id).n)} },
+    fecha: () => { dlg = null }, denovo: () => { entra() }, insiste: k => { const b = box.find(b => b.k == k); poe('box.' + k, {...b, erro: undefined}); leBox(); envia() },
+    descarta: k => { dlg = {t: 'descarta', k, nome: box.find(b => b.k == k).nome} }, jogafora: k => { tira({k}); dlg = null },
+    refaz: async k => { // devolve ao rascunho o que a base recusou
+      const b = box.find(b => b.k == k), d = b.dados, dec = () => Object.fromEntries(d.p_itens.map(i => [i.item, {q: i.qtd, m: i.motivo}])), sol = () => Object.fromEntries(d.p_itens.map(i => [i.item, i.qtd]));
+      try { if (!await recat()) return } catch (e) { return diz('Sem internet. Tente de novo quando a conexão voltar.', 1) }
+      const f = b.fn; let fora = 0; const naLista = o => { const l = lista(d.p_lista); Object.keys(o).forEach(i => { if (!l.includes(+i)) { delete o[i]; fora++ } }); return o };
+      if (f == 'fazer_pedido') { ras['ped' + d.p_marca + d.p_lista] = {...naLista(sol()), ...ras['ped' + d.p_marca + d.p_lista]}; ras.obs = d.p_obs || ras.obs; ras.usa = Math.max(0, cat.usa.filter(u => u[0] == eu.local).findIndex(u => u[1] == d.p_marca && u[2] == d.p_lista)); v = {t: 'novo'} }
+      else if (f == 'envio_avulso') { ras.avulso = naLista(sol()); ras.avLocal = d.p_local; ras.obs = d.p_obs || ''; ras.usa = Math.max(0, cat.usa.filter(u => u[0] == d.p_local).findIndex(u => u[1] == d.p_marca && u[2] == d.p_lista)); v = {t: 'novo'} }
+      else if (f == 'registrar_compra') { ras.compra = sol(); ras.forn = d.p_fornecedor; ras.dest = d.p_destino; ras.prev = d.p_previsao || ''; v = {t: 'comprar'} }
+      else if (f == 'avisar_acabando') { ras.acaba = {[d.p_item]: d.p_qtd}; v = {t: 'acaba'} }
+      else { ras[({enviar: 's', receber: 'r', receber_compra: 'c'})[f] + b.id] = dec(); if (f == 'receber_compra') ras['nota' + b.id] = d.p_nota; const x = ped(b.id) || cmp(b.id); v = {t: 'ver', id: b.id, volta: {t: 'home'}, corrige: x && !['separando', 'a_chegar'].includes(x.st) ? 1 : undefined} }
+      salva(); tira(b); diz(fora ? (fora == 1 ? '1 item saiu da lista e foi retirado.' : fora + ' itens saíram da lista e foram retirados.') : 'Confira e envie de novo.', fora) },
+    dispensa: i => { dlg = {t: 'dispensa', i} }, imprime: () => print(),
+    per: p => { per = +p; res = null; resumo() }, floc: (...l) => { v = {t: 'resumo', local: l.join(':')} }, pessoa: i => { dlg = {t: 'pessoa', p: ppl[i]} },
+    csv: () => { if (opt.demo) return diz('Na versão de verdade, a planilha baixa aqui.'); const c = [['Loja', 'Marca', 'Item', 'Medida', 'Pediu', 'Foi', 'Chegou', 'A confirmar'], ...res.itens.map(i => [i.local, MARCA[i.marca], i.item, i.medida, i.pedida, i.enviada, i.recebida, i.a_confirmar])].map(l => l.map(x => '"' + (typeof x == 'number' ? String(x).replace('.', ',') : String(x ?? '').replace(/"/g, '""').replace(/^[=+@-]/, "'$&")) + '"').join(';')).join('\r\n'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + c], {type: 'text/csv'})); a.download = 'envios-' + hoje() + '.csv'; a.click() }
+  };
+  const confirma = t => opt.demo ? true : confirm(t);
+  root.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (document.activeElement && root.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) document.activeElement.blur(); const [a, ...x] = b.dataset.a.split(':'); dedo = false; A[a](...x); desenha() });
+  root.addEventListener('pointerdown', () => { dedo = true });
+  ['pointerup', 'pointercancel'].forEach(n => addEventListener(n, () => { if (dedo) setTimeout(() => { dedo = false; if (pend) desenha(true) }, 80) }));
+  root.addEventListener('input', e => { const t = e.target; if (t.dataset.q) { const [k, i] = t.dataset.q.split(':'), x = parseFloat(t.value.replace(',', '.')) || 0; muda(k, i, x); const m = document.createElement('template'); m.innerHTML = tela(); const a = root.querySelector('.bar'), b = m.content.querySelector('.bar'); if (a && b) a.replaceWith(b) } else if (t.dataset.busca !== undefined) { busca = t.value; desenha() } else if (t.dataset.r) { ras[t.dataset.r] = t.value; salva(); const g = root.querySelector('.bar .big'); if (t.dataset.r == 'forn' && g) g.disabled = !cheio('compra').length || t.value.trim().length < 2 } });
+  root.addEventListener('change', e => { const t = e.target; if (t.dataset.q) { const [k, i] = t.dataset.q.split(':'); muda(k, i, parseFloat(t.value.replace(',', '.')) || 0); setTimeout(() => desenha()) } else if (t.dataset.m) { const [k, i] = t.dataset.m.split(':'); ras[k][i].m = t.value; salva() } else if (t.dataset.r == 'avLocal') { ras.usa = 0; delete ras.avulso; salva(); desenha() } });
+  root.addEventListener('focusin', e => { if (e.target.dataset.q) setTimeout(() => e.target.select && e.target.select()) });
+  root.addEventListener('focusout', () => setTimeout(() => { if (pend) desenha(true) }, 150));
+  root.addEventListener('submit', async e => { e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f)), q = f.dataset.f, b = f.querySelector('.big'); b.disabled = true;
+    if (q == 'login') { try { await api.entrar(d.u, d.s); await entra() } catch (x) { v = {t: 'login', msg: x.rede ? 'Sem internet. Tente de novo.' : x.message}; desenha() } return }
+    if (q == 'cancela' && dlg.t == 'dispensa') { const i = dlg.i; dlg = null; await agora('dispensar_compra', {p_item: +i, p_motivo: d.m}, 'Saiu da lista.'); return desenha() }
+    if (q == 'cancela') { const id = dlg.id, c = cmp(id); dlg = null; if (await agora(c ? 'cancelar_compra' : 'cancelar', {p_id: id, p_motivo: d.m}, 'Cancelado.')) { v = {t: c ? 'com' : 'home'}; desenha() } return }
+    if (await agora('cadastrar_pessoa', {p_email: dlg.p.email, p_nome: d.n.trim(), p_papel: d.p, p_local: d.l || null, p_ativo: !!d.a}, 'Salvo.')) { dlg = null; pessoas() } desenha() });
+
+  const tique = setInterval(() => { if (!eu || document.hidden) return; leBox().some(b => !b.erro) ? envia() : puxa() }, opt.cada || 8000);
+  const volta = () => { if (!eu) { if (v.t == 'abrindo') entra(); return } if (document.hidden) return; if (Date.now() - catEm > 6e5) recat().catch(() => {}); leBox().some(b => !b.erro) ? envia() : puxa() };
+  addEventListener('storage', e => { if (!eu || !e.key || !e.key.startsWith('hub.' + eu.id)) return; leBox(); if (e.key == K('ras')) ras = le('ras', {}); desenha(true) });
+  addEventListener('online', volta); document.addEventListener('visibilitychange', volta);
+  api.logado() ? entra() : (v = {t: 'login'}, desenha());
+  return {puxa: volta, fim: () => { vivo = false; clearInterval(tique) }};
+}
