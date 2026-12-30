@@ -43,6 +43,14 @@ function HUB(root, api, opt = {}) {
   const vem = i => r3((D.compras || []).filter(c => c.st == 'a_chegar' && c.dest == central()).reduce((s, c) => s + (+(c.it.find(x => x[0] == i) || [])[1] || 0), 0));
   const repor = (i, tem) => min(i) && tem < min(i) ? Math.max(0, r3(min(i) - tem - vem(i))) : 0;
   const semContar = () => doEst().filter(i => { const u = (D.ultima || {})[i]; return !u || Date.now() - new Date(u[2]) > 7 * 864e5 }).length;
+  // Pães: a loja pede direto à padaria. Aqui fica o registro por dia da semana. D.paes = [local, dia, item, quantidade].
+  const paes = () => todos().filter(i => /^PÃO/.test(it(i)[1])), soma = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('sv') };
+  const semana = n => { const h = hoje(), w = (new Date(h + 'T12:00').getDay() + 6) % 7, a = soma(h, 7 * n - w); return [0, 1, 2, 3, 4, 5, 6].map(i => soma(a, i)) };
+  const pao = (l, d, i) => { const x = (D.paes || []).find(x => x[0] == l && x[1] == d && x[2] == i); return x ? +x[3] : null }, temSem = (l, S) => S.some(d => paes().some(i => pao(l, d, i) != null));
+  const chegouPao = (l, d, i) => { let t = null; (D.compras || []).forEach(c => { if (c.dest == l && c.st == 'chegou' && dia(c.chegou) == d) { const x = c.it.find(x => x[0] == i); if (x && x[2] != null) t = (t || 0) + +x[2] } }); return t };
+  // Semana ainda não salva vem preenchida com a anterior, para o gerente só ajustar.
+  const vPao = (d, i, S) => (ras.pao || {})[d + '|' + i] ?? pao(eu.local, d, i) ?? (temSem(eu.local, S) ? null : pao(eu.local, soma(d, -7), i));
+  const curto = i => { const n = it(i)[1].replace(/^PÃO /, ''); return n[0] + n.slice(1).toLowerCase() }, DS = d => { const n = new Date(d + 'T12:00').toLocaleDateString('pt-BR', {weekday: 'long'}).replace('-feira', ''); return n[0].toUpperCase() + n.slice(1) }, dm = d => d.slice(8) + '/' + d.slice(5, 7);
   const naFila = i => box.find(b => b.id == i && !b.erro);
   const r3 = x => Math.round(x * 1000) / 1000;
 
@@ -122,7 +130,7 @@ function HUB(root, api, opt = {}) {
     const onde = eu.papel == 'dono' ? eu.nome : (eu.local ? loc(eu.local) : 'Compras') + ', ' + eu.nome;
     const presos = box.filter(b => b.erro), esp = box.length - presos.length;
     const rede = (esp ? `<div class="net">${esp == 1 ? '1 envio guardado' : esp + ' envios guardados'} neste celular, aguardando internet.</div>` : !net ? '<div class="net">Sem internet. Você pode continuar, nada se perde.</div>' : '') + presos.map(b => `<div class="net bad">${E(b.nome)} não foi aceito: ${E(b.erro)} <div class="acs"><button data-a="refaz:${b.k}">Corrigir</button><button data-a="insiste:${b.k}">Tentar de novo</button><button data-a="descarta:${b.k}">Descartar</button></div></div>`).join('');
-    const nav = {estoque: [['home', 'Fila', D.pedidos.filter(p => p.st == 'na_fila').length], ['env', 'Enviados'], ['com', 'Chegadas', D.compras.filter(c => c.st == 'a_chegar' && c.prev && c.prev <= hoje()).length], ['cont', 'Contagem', semContar() ? '!' : 0]], loja: prep() ? [['home', 'Fila', (D.fila || []).filter(f => aberto1(f) && !naFila(f.id)).length], ['mp', 'Pedir', D.pedidos.filter(p => p.st == 'a_caminho').length], ['pronto', 'Produção', preparar().length], ['cont', 'Contagem']] : [['home', 'Pedidos'], ['cont', 'Contagem']], compras: [['home', 'Comprar', comprar().length], ['com', 'Compras feitas'], ['min', 'Mínimos']], dono: [['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['com', 'Compras'], ['cont', 'Contagens'], ['pessoas', 'Pessoas']]}[L];
+    const nav = {estoque: [['home', 'Fila', D.pedidos.filter(p => p.st == 'na_fila').length], ['env', 'Enviados'], ['com', 'Chegadas', D.compras.filter(c => c.st == 'a_chegar' && c.prev && c.prev <= hoje()).length], ['cont', 'Contagem', semContar() ? '!' : 0]], loja: prep() ? [['home', 'Fila', (D.fila || []).filter(f => aberto1(f) && !naFila(f.id)).length], ['mp', 'Pedir', D.pedidos.filter(p => p.st == 'a_caminho').length], ['pronto', 'Produção', preparar().length], ['cont', 'Contagem']] : [['home', 'Pedidos'], ['pao', 'Pães', temSem(eu.local, semana(0)) ? 0 : '!'], ['cont', 'Contagem']], compras: [['home', 'Comprar', comprar().length], ['com', 'Compras feitas'], ['min', 'Mínimos']], dono: [['resumo', 'Resumo'], ['pedidos', 'Pedidos'], ['com', 'Compras'], ['pao', 'Pães'], ['cont', 'Contagens'], ['pessoas', 'Pessoas']]}[L];
     const base = (corpo, b = '') => cab('99 HUB', onde) + rede + (nav ? `<div class="nav">${nav.map(n => `<button data-a="ir:${n[0]}" class="${v.t == n[0] ? 'on' : ''}">${n[1]}${n[2] ? `<span class="n">${n[2]}</span>` : ''}</button>`).join('')}</div>` : '') + `<div class="scr">${corpo}</div>` + b;
     const sub = (t, s, h, corpo, b = '') => cab(t, s, h, 1) + rede + `<div class="scr">${corpo}</div>` + b;
 
@@ -144,6 +152,15 @@ function HUB(root, api, opt = {}) {
         bar('Sem preço aqui. O valor vem da nota, na área financeira.', `Registrar compra de ${nIt(n)}`, 'comprar', !n || (ras.forn || '').trim().length < 2)) }
 
     if (v.t == 'cont') return base((['estoque', 'dono'].includes(L) ? `${L == 'estoque' && semContar() ? `<div class="obs" style="margin-bottom:10px">${nIt(semContar())} sem contagem nos últimos 7 dias. Conte o estoque pelo menos uma vez por semana.</div>` : ''}<button class="sec" style="margin:0 0 12px" data-a="ir:min">Estoque mínimo: ${doEst().filter(min).length} de ${nIt(doEst().length)}</button>` : '') + contagens(), L == 'dono' ? '' : bar(Object.keys(ras.ct || {}).length ? 'Você tem uma contagem começada.' : '', Object.keys(ras.ct || {}).length ? 'Continuar a contagem' : 'Contar agora', 'ir:contar'));
+
+    if (v.t == 'pao') { const n = ras.psem || 0, S = semana(n), P = paes(), dono = L == 'dono', seg = `<div class="seg">${[[-1, 'Passada'], [0, 'Esta semana'], [1, 'Próxima']].map(x => `<button data-a="psem:${x[0]}" class="${x[0] == n ? 'on' : ''}">${x[1]}</button>`).join('')}</div>`;
+      const chega = (l, d) => P.map(i => [i, chegouPao(l, d, i)]).filter(x => x[1] != null).map(x => N(x[1]) + ' ' + curto(x[0]).toLowerCase()).join(', ');
+      const tab = l => `<div class="tw"><table><thead><tr><th>Dia</th>${P.map(i => `<th>${E(curto(i))}</th>`).join('')}<th>Chegou</th></tr></thead><tbody>${S.map(d => `<tr><td>${DS(d)} <span class="u">${dm(d)}</span></td>${P.map(i => `<td>${N(pao(l, d, i))}</td>`).join('')}<td>${chega(l, d) || '–'}</td></tr>`).join('')}</tbody></table></div>`;
+      if (dono) return base(seg + (cat.locais.filter(l => l.tipo == 'loja').map(l => `<h2>${E(l.nome)}</h2>` + (temSem(l.id, S) ? tab(l.id) : '<p>Ainda não preencheu esta semana.</p>')).join('')));
+      if (n < 0) return base(seg + (temSem(eu.local, S) ? tab(eu.local) : vazio('Nada preenchido nesta semana.')));
+      const sv = temSem(eu.local, S), mud = S.some(d => (P.some(i => (ras.pao || {})[d + '|' + i] != null))), tot = P.map(i => N(S.reduce((t, d) => t + (vPao(d, i, S) || 0), 0)) + ' ' + curto(i).toLowerCase()).join(', '), hj = S.includes(hoje()) && sv;
+      return base(seg + `<p>Quantos pães a loja pede à padaria em cada dia. ${sv ? '' : 'Já vem com a semana anterior: confira, mude o que precisar e salve.'}</p><div class="g">${S.map(d => `<div class="r ${d == hoje() ? 'f' : ''}"><div class="m">${DS(d)}<span class="s">${dm(d)}${d == hoje() ? ', hoje' : ''}${chega(eu.local, d) ? '. Chegou ' + chega(eu.local, d) : ''}</span></div>${P.map(i => `<label class="cx"><span>${E(curto(i))}</span><input inputmode="numeric" data-n="pao:${d}|${i}" value="${vPao(d, i, S) == null ? '' : N(vPao(d, i, S)).replace(/\./g, '')}" aria-label="${E(curto(i))}, ${DS(d)}"></label>`).join('')}</div>`).join('')}</div>`,
+        bar(`Total da semana: ${tot}.`, sv && !mud ? 'Semana salva' : 'Salvar a semana', 'paes', sv && !mud, hj ? '<button class="sec" data-a="chpao">Chegou o pão</button>' : '')) }
 
     if (v.t == 'min') { const m = ras.mn || {}, n = Object.keys(m).length, so = ras.mso, ids = doEst().filter(i => !so || !min(i)), muda = L != 'estoque', tl = L == 'compras' ? base : (c, b) => sub('Estoque mínimo', 'Estoque central', 'var(--com)', c, b);
       return tl(`<p>Quando a contagem fica abaixo do mínimo, o item entra sozinho na lista de Compras. ${muda ? 'Ao mudar um mínimo, a lista se ajusta pela última contagem. Escreva 0 para tirar.' : 'Quem ajusta os mínimos é Compras.'}</p><div class="seg"><button data-a="mso:" class="${so ? '' : 'on'}">Todos</button><button data-a="mso:1" class="${so ? 'on' : ''}">Sem mínimo</button></div>` +
@@ -280,7 +297,7 @@ function HUB(root, api, opt = {}) {
   const limpa = k => { delete ras[k]; salva() };
   const A = {
     ir: t => { if (t == 'direta') aberto['cdENTREGA DIRETA NA LOJA'] = true; if (['acaba', 'novo', 'contar', 'direta', 'pronto', 'min'].includes(t)) busca = ''; if (t == 'comprar') { busca = ''; ras.dest ||= (cat.locais.find(l => l.tipo == 'estoque') || {}).id } v = {t, de: v.t}; if (t == 'resumo') resumo(); if (t == 'pessoas') pessoas() },
-    volta: () => { busca = ''; v = v.volta || (v.t == 'ver' && v.corrige ? {t: 'ver', id: v.id, volta: v.v2} : {t: ({comprar: 'home', acaba: 'com', contar: 'cont', min: 'cont', direta: 'home'})[v.t] || (v.t == 'novo' && eu.papel == 'estoque' ? 'env' : v.de) || (eu.papel == 'dono' ? 'resumo' : 'home')}) },
+    volta: () => { busca = ''; v = v.volta || (v.t == 'ver' && v.corrige ? {t: 'ver', id: v.id, volta: v.v2} : {t: ({comprar: 'home', acaba: 'com', contar: 'cont', min: 'cont'})[v.t] || (v.t == 'novo' && eu.papel == 'estoque' ? 'env' : v.de) || (eu.papel == 'dono' ? 'resumo' : 'home')}) },
     ver: id => { v = {t: 'ver', id, volta: v.t == 'ver' ? undefined : {...v}} },
     sair: () => { if (box.length && !confirma('Há envios guardados que ainda não subiram. Eles continuam neste celular. Sair mesmo assim?')) return; saiu() },
     grupo: (...n) => { n = n.join(':'); aberto[n] = !aberto[n] }, usa: i => { ras.usa = +i; salva() },
@@ -306,6 +323,9 @@ function HUB(root, api, opt = {}) {
     avisar: () => { cheio('acaba').forEach(x => manda('avisar_acabando', {p_item: x.item, p_qtd: x.qtd, p_nota: null}, 'Aviso de ' + it(x.item)[1])); limpa('acaba'); v = {t: 'com'}; diz('Compras foi avisado.') },
     ctipo: k => { ras.ctipo = k; busca = ''; salva() }, puso: x => { ras.puso = x; busca = ''; salva() }, fimmes: () => { ras.cmes = ras.cmes ? null : fecha(); salva() },
     contou: () => { const id = uuid(), c = ras.ct, p = ras.cp || {}, l = Object.keys(c).map(i => ({item: +i, qtd: c[i], pedir: p[i] || 0})), m = l.some(x => x.pedir); manda('contar', {p_id: id, p_itens: l, p_mes: ras.cmes && fecha() || null}, 'Contagem de ' + nIt(l.length), id); ['ct', 'cp', 'cm', 'cmes'].forEach(limpa); v = {t: 'cont'}; diz(m ? 'Contagem fechada e pedido enviado.' : 'Contagem fechada.') },
+    psem: n => { ras.psem = +n; salva() },
+    paes: () => { const S = semana(ras.psem || 0), l = S.flatMap(d => paes().map(i => ({dia: d, item: i, qtd: vPao(d, i, S) || 0}))); manda('salvar_paes', {p_itens: l}, 'Pães da semana de ' + dm(S[0])); if (ras.pao) S.forEach(d => paes().forEach(i => delete ras.pao[d + '|' + i])); salva(); diz('Pedido de pães salvo.') },
+    chpao: () => { const f = D.compras.find(c => c.st == 'chegou' && c.it.some(x => paes().includes(x[0]))); ras.cd = Object.fromEntries(paes().map(i => [i, pao(eu.local, hoje(), i)]).filter(x => x[1] > 0)); ras.cdf = f ? f.forn : ''; ras.cdn = ''; salva(); A.ir('direta') },
     mso: x => { ras.mso = x; busca = '' },
     minimos: async () => { const m = {...ras.mn}; if (await agora('definir_minimos', {p_itens: Object.keys(m).map(i => ({item: +i, qtd: m[i]}))}, 'Estoque mínimo salvo.')) { limpa('mn'); desenha() } },
     mandar: () => { const id = uuid(), f = cheio('pf'); manda('mandar_preparados', {p_id: id, p_feitos: f, p_usados: cheio('pu'), p_obs: null}, 'Produção de ' + nIt(f.length), id); ['pf', 'pu', 'puso'].forEach(limpa); diz('Produção anotada.') },
@@ -323,6 +343,7 @@ function HUB(root, api, opt = {}) {
       else if (f == 'avisar_acabando') { ras.acaba = {[d.p_item]: d.p_qtd}; v = {t: 'acaba'} }
       else if (f == 'contar') { ras.ct = {...sol(), ...ras.ct}; ras.cp = {...Object.fromEntries(d.p_itens.filter(i => i.pedir).map(i => [i.item, i.pedir])), ...ras.cp}; ras.cmes = d.p_mes; v = {t: 'contar'} }
       else if (f == 'mandar_preparados') { ras.pf = {...sol(), ...ras.pf}; ras.pu = {...Object.fromEntries(d.p_usados.map(i => [i.item, i.qtd])), ...ras.pu}; v = {t: 'pronto'} }
+      else if (f == 'salvar_paes') { ras.pao = {...Object.fromEntries(d.p_itens.map(x => [x.dia + '|' + x.item, x.qtd])), ...ras.pao}; v = {t: 'pao'} }
       else if (f == 'chegada_direta') { ras.cd = {...sol(), ...ras.cd}; ras.cdf = d.p_fornecedor; ras.cdn = d.p_nota; v = {t: 'direta'} }
       else { ras[({enviar: 's', receber: 'r', receber_compra: 'c', separar_preparacao: 'p'})[f] + b.id] = dec(); if (f == 'receber_compra') ras['nota' + b.id] = d.p_nota; const x = ped(b.id) || cmp(b.id); v = {t: 'ver', id: b.id, volta: {t: 'home'}, corrige: x && !['separando', 'a_chegar'].includes(x.st) ? 1 : undefined} }
       salva(); tira(b); diz(fora ? (fora == 1 ? '1 item saiu da lista e foi retirado.' : fora + ' itens saíram da lista e foram retirados.') : 'Confira e envie de novo.', fora) },
