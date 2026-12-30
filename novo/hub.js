@@ -37,7 +37,7 @@ function HUB(root, api, opt = {}) {
   // A Preparação guarda e separa os itens prontos. Num pedido de loja, eles são a parte dela; o resto é do estoque.
   const daPrep = (p, l) => p.tipo == 'pedido' && p.local != 'pre' ? (l || p.it || []).filter(x => x[1] != null && tipo(x[0]) == 'preparada') : [], SEMP = 'Preparação não separou';
   const secao = i => /BURGER$/.test(it(i)[3]) ? 'Burger' : 'Preparação', partes = l => ['Preparação', 'Burger'].map(n => [n, l.filter(x => secao(x[0]) == n).length]).filter(x => x[1]).map(x => x[1] + ' de ' + x[0]).join(' e ');
-  const porGrupo = (ids, f, feito) => [...new Set(ids.map(i => it(i)[3]))].sort().map(g => { const l = ids.filter(i => it(i)[3] == g); return `<div class="g"><div class="gh">${E(g)}<i>${feito ? l.filter(feito).length + ' de ' : ''}${l.length}</i></div>${l.map(f).join('')}</div>` }).join('');
+  const porGrupo = (ids, f, feito) => [...new Set(ids.map(i => it(i)[3]))].sort().map(g => { const l = ids.filter(i => it(i)[3] == g); return `<div class="g"><div class="gh">${E(g)}<i>${feito ? l.filter(feito).length + ' de ' : ''}${nIt(l.length)}</i></div>${l.map(f).join('')}</div>` }).join('');
   const aberto1 = f => !f.pr && ['na_fila', 'separando'].includes(f.st);
   // Do dia 25 ao dia 5 a tela oferece marcar a contagem que fecha o mês.
   const fecha = () => { const h = hoje(), d = +h.slice(8); if (d >= 25) return h.slice(0, 8) + '01'; if (d > 5) return null; const x = new Date(h.slice(0, 8) + '01T12:00'); x.setMonth(x.getMonth() - 1); return x.toLocaleDateString('sv').slice(0, 8) + '01' };
