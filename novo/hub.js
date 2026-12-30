@@ -43,7 +43,7 @@ function HUB(root, api, opt = {}) {
   // Do dia 25 ao dia 5 a tela oferece marcar a contagem que fecha o mês.
   const fecha = () => { const h = hoje(), d = +h.slice(8); if (d >= 25) return h.slice(0, 8) + '01'; if (d > 5) return null; const x = new Date(h.slice(0, 8) + '01T12:00'); x.setMonth(x.getMonth() - 1); return x.toLocaleDateString('sv').slice(0, 8) + '01' };
   // Estoque mínimo: a contagem abaixo dele vira lista de compras, já descontado o que está a chegar.
-  const doEst = () => todos().filter(i => tipo(i) != 'preparada' && !it(i)[5]), min = i => +(D.min || {})[i] || 0, central = () => (cat.locais.find(l => l.tipo == 'estoque') || {}).id;
+  const soPreco = i => it(i)[6] == 'preco', doEst = () => todos().filter(i => tipo(i) != 'preparada' && !it(i)[5] && !soPreco(i)), min = i => +(D.min || {})[i] || 0, central = () => (cat.locais.find(l => l.tipo == 'estoque') || {}).id;
   const vem = i => r3((D.compras || []).filter(c => c.st == 'a_chegar' && c.dest == central()).reduce((s, c) => s + (+(c.it.find(x => x[0] == i) || [])[1] || 0), 0));
   const repor = (i, tem) => min(i) && tem < min(i) ? Math.max(0, r3(min(i) - tem - vem(i))) : 0;
   const semContar = () => doEst().filter(i => { const u = (D.ultima || {})[i]; return !u || Date.now() - new Date(u[2]) > 7 * 864e5 }).length;
@@ -62,7 +62,7 @@ function HUB(root, api, opt = {}) {
   const solic = i => (D.sol || []).find(s => s.id == i), indo = i => box.some(b => !b.erro && b.fn == 'registrar_compra' && b.dados.p_itens.some(x => x.item == i));
   const falt = s => s.it.filter(x => x[4] == 'pend' && !indo(x[0])), conta = s => s.it.filter(x => ['pend', 'comprado'].includes(x[4])), filaC = () => (D.sol || []).filter(s => falt(s).length), quantos = () => new Set(filaC().flatMap(s => falt(s).map(x => x[0]))).size;
   const titS = s => s.tipo == 'contagem' ? 'Contagem do dia ' + ddmm(s.em) : s.tipo == 'aviso' ? 'Aviso do estoque: ' + (s.it.length == 1 ? it(s.it[0][0])[1] : s.it.length + ' itens') + ' acabando' : 'Faltou no pedido ' + s.n + ', ' + loc(s.local);
-  const preco = i => (D.precos || {})[i], direto = i => paes().includes(i) || it(i)[6] == 'direto', totC = c => c.it.reduce((t, x) => t + (+(c.st == 'chegou' && x[2] != null ? x[2] : x[1]) || 0) * (+x[3] || 0), 0);
+  const preco = i => (D.precos || {})[i], direto = i => paes().includes(i) || ['direto', 'preco'].includes(it(i)[6]), totC = c => c.it.reduce((t, x) => t + (+(c.st == 'chegou' && x[2] != null ? x[2] : x[1]) || 0) * (+x[3] || 0), 0);
   const fornes = () => [...new Set((D.compras || []).filter(c => !c.it.every(x => paes().includes(x[0]))).map(c => c.forn))].sort(), mesmoF = n => fornes().find(f => limpo(f) == limpo(n)) || n.trim();
   const naFila = i => box.find(b => b.id == i && !b.erro);
   const r3 = x => Math.round(x * 1000) / 1000;
@@ -194,7 +194,7 @@ function HUB(root, api, opt = {}) {
       return sub('Contagem', onde, 'var(--env)', `<p>Escreva só o que tem. Se acabou, escreva 0. O que ficar em branco não entra na contagem.${est ? ' Compras recebe quanto tem, o mínimo e a sugestão de compra.' : ''}</p>` + (m ? `<button class="sec" style="margin:0 0 12px" data-a="fimmes" aria-pressed="${!!ras.cmes}">${ras.cmes ? '✓ Esta é a contagem do fim de ' : 'Marcar como contagem do fim de '}${MES(m)}</button>` : '') + escolhe('ct', ids, linhaC, i => c[i] != null),
         bar(n ? `${nIt(n)} na contagem${ab ? `, ${ab} para repor` : ''}.` : 'Você pode contar só uma parte e concluir.', 'Concluir contagem', 'contou', !n)) }
 
-    if (v.t == 'prec') { const k = '$fix', n = Object.keys(ras[k] || {}).length, l = doEst().concat(paes()).filter(direto), o = doEst().filter(i => !direto(i) && preco(i)), lp = i => `<div class="r ${(ras[k] || {})[i] != null ? 'f' : ''}">${nome(i, preco(i) ? `Hoje ${R$(preco(i)[0])}, desde ${ddmm(preco(i)[1])}` : 'Ainda sem preço')}${cxp(k, i, 'Novo preço')}</div>`;
+    if (v.t == 'prec') { const k = '$fix', n = Object.keys(ras[k] || {}).length, l = todos().filter(soPreco).concat(doEst(), paes()).filter(direto), o = doEst().filter(i => !direto(i) && preco(i)), lp = i => `<div class="r ${(ras[k] || {})[i] != null ? 'f' : ''}">${nome(i, preco(i) ? `Hoje ${R$(preco(i)[0])}, desde ${ddmm(preco(i)[1])}` : 'Ainda sem preço')}${cxp(k, i, 'Novo preço')}</div>`;
       return base('<p>Pão e carne são comprados direto, sem passar por Compras. O preço deles é ajustado aqui. O dos outros itens vem da última compra.</p>' + porGrupo(l, lp) + (o.length ? `<h2>Preço da última compra</h2><div class="g">${o.map(i => `<div class="r">${nome(i, [preco(i)[2], ddmm(preco(i)[1])].filter(Boolean).map(E).join(', '))}<div class="q"><b>${R$(preco(i)[0])}</b></div></div>`).join('')}</div>` : ''), bar(n ? '' : 'Mude os preços que precisar.', n ? `Salvar ${n == 1 ? '1 preço' : n + ' preços'}` : 'Salvar', 'precos', !n)) }
 
     if (v.t == 'pronto') { const uso = ras.puso, n = cheio('pf').length, nu = cheio('pu').length, f = preparar();
